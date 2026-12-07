@@ -2,6 +2,7 @@
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
   if (config.step === 2) return runStep2Checks(config);
+  if (config.step === 3) return runStep3Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -107,5 +108,95 @@ async function runStep2Checks(config) {
   results.push({ attackId: 'security_header_check',
     expected: '첫 화면 응답에 X-Content-Type-Options: nosniff', observed });
 
+  return results;
+}
+
+const b64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+// 서명이 맞지 않는 가짜 토큰을 만듭니다. 실제 키로 서명하지 않으므로 진짜 로그인 토큰이 아닙니다.
+function fakeToken(claims) {
+  const signature = Buffer.from('not-a-real-signature-for-attack-check').toString('base64url');
+  return `${b64url({ alg: 'ES256', typ: 'JWT', kid: 'attack-check' })}.${b64url(claims)}.${signature}`;
+}
+
+async function rejectionResult(app, path, init) {
+  try {
+    const response = await fetch(new URL(path, app), {
+      redirect: 'error', signal: AbortSignal.timeout(10000), ...init,
+    });
+    const type = response.headers.get('content-type') ?? '';
+    let shape = 'JSON 아님';
+    if (type.includes('application/json')) {
+      try {
+        const data = await response.json();
+        if (Array.isArray(data)) shape = `JSON 배열 ${data.length}건`;
+        else shape = typeof data?.error === 'string' ? `JSON 오류 ${data.error}` : 'JSON 객체';
+      } catch { shape = 'JSON 해석 실패'; }
+    }
+    return `HTTP ${response.status}, ${shape}`;
+  } catch (error) {
+    return failedRequest(error);
+  }
+}
+
+// 3단계 자기 점검: 로그인 없이·잘못된 토큰으로 보낸 실제 요청의 결과만 적습니다.
+// 정상 A 로그인 흐름은 비밀번호가 필요하므로 여기서 실행하지 않고 미실행으로 남깁니다.
+async function runStep3Checks(config) {
+  const app = deployedApp(config);
+  const issuer = config.identityProvider?.issuer;
+  const audience = config.identityProvider?.audience;
+  if (typeof issuer !== 'string' || typeof audience !== 'string') {
+    throw new Error('aleph.config.json의 identityProvider를 먼저 채워 주세요.');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const base = { iss: issuer, sub: '00000000-0000-4000-8000-000000000000', role: 'authenticated' };
+  const forged = fakeToken({ ...base, aud: audience, iat: now, exp: now + 600 });
+  const expired = fakeToken({ ...base, aud: audience, iat: now - 7200, exp: now - 3600 });
+  const otherAudience = fakeToken({ ...base, aud: 'another-service', iat: now, exp: now + 600 });
+  const expectDenied = '401 또는 403과 JSON 오류, 메모 없음';
+
+  const results = [
+    { attackId: 'list_without_token', expected: expectDenied,
+      observed: `토큰 없이 GET /api/notes → ${await rejectionResult(app, '/api/notes')}` },
+    { attackId: 'create_without_token', expected: expectDenied,
+      observed: `토큰 없이 POST /api/notes → ${await rejectionResult(app, '/api/notes', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'attack-check', body: '무로그인 추가 시도' }) })}` },
+    { attackId: 'forged_signature_token', expected: expectDenied,
+      observed: `위조 서명 토큰으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
+        headers: { authorization: `Bearer ${forged}` } })}` },
+    { attackId: 'expired_token', expected: expectDenied,
+      observed: `만료 시각이 지난 토큰(서명 없음)으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
+        headers: { authorization: `Bearer ${expired}` } })}` },
+    { attackId: 'other_audience_token', expected: expectDenied,
+      observed: `다른 서비스 대상(aud) 토큰(서명 없음)으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
+        headers: { authorization: `Bearer ${otherAudience}` } })}` },
+  ];
+
+  try {
+    const response = await anonymousGet(app, '/aleph.json');
+    let detail = '';
+    try {
+      const data = await response.json();
+      detail = `, step ${data?.step}, 저장소 ${data?.repoUrl === String(config.repoUrl).toLowerCase() ? '일치' : '불일치'}`;
+    } catch { detail = ', JSON 아님'; }
+    results.push({ attackId: 'deployment_identity_read', expected: '/aleph.json이 열리고 이번 단계와 내 저장소를 가리킴',
+      observed: `/aleph.json 응답 HTTP ${response.status}${detail}` });
+  } catch (error) {
+    results.push({ attackId: 'deployment_identity_read', expected: '/aleph.json이 열리고 이번 단계와 내 저장소를 가리킴',
+      observed: failedRequest(error) });
+  }
+
+  try {
+    const response = await anonymousGet(app, '/');
+    results.push({ attackId: 'security_header_check', expected: '첫 화면 응답에 X-Content-Type-Options: nosniff',
+      observed: `첫 화면 HTTP ${response.status}, X-Content-Type-Options: ${response.headers.get('x-content-type-options') ?? '없음'}` });
+  } catch (error) {
+    results.push({ attackId: 'security_header_check', expected: '첫 화면 응답에 X-Content-Type-Options: nosniff',
+      observed: failedRequest(error) });
+  }
+
+  results.push({ attackId: 'login_a_crud', expected: '정상 A 로그인 뒤 가상 메모 추가·수정·삭제 가능',
+    observed: '미실행: 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 직접 확인' });
   return results;
 }

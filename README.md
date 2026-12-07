@@ -1,8 +1,49 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 2단계 「자료를 코드 밖으로 옮깁니다」
+## 현재 단계: 3단계 「진짜 로그인을 붙입니다」
 
 ### 지금 작동하는 것
+
+- 첫 화면에서 Supabase Auth 이메일·비밀번호로 로그인·로그아웃합니다(공식 SDK `signInWithPassword`·`signOut`). 로그인 실패 이유는 화면에 표시합니다. 화면 코드에는 공개용 Project URL과 publishable key만 있고, 서버 전용 Secret key는 없습니다.
+- 메모 API는 모든 요청에서 `Authorization: Bearer <토큰>`을 시작 틀의 `src/verify-login.mjs`(수정하지 않음)로 검사합니다. 토큰이 없거나 서명·만료·대상(aud)·발급자 검사에 실패하면 `401`과 JSON 오류(`LOGIN_REQUIRED`)만 돌려주고 메모는 주지 않습니다.
+- 브라우저가 본문으로 보낸 `userId`·`role`·`owner_id`는 쓰지 않습니다. 추가할 때 `owner_id`는 서버가 토큰에서 확인한 사용자 ID로만 채웁니다.
+- 검사에 쓰는 발급자 정보는 `aleph.config.json`의 `identityProvider`(issuer·audience·jwksUrl, 비밀 키 없음)에 있습니다.
+
+### 메모 API (`aleph.config.json`의 `allowedRoutes`와 같음)
+
+| 경로 | 동작 | 응답 |
+|---|---|---|
+| `GET /api/notes` | 로그인 사용자의 메모 목록(+ 소유자 없는 공용 가상 예시 네 건) | `200` `[{id,title,body}]` |
+| `POST /api/notes` | `{id?,title,body}` 추가. `id`(UUID)가 없으면 서버가 만듦 | `201` `{id}` (같은 id면 `409`) |
+| `GET /api/notes/:id` | 한 건 조회 | `200` `{id,title,body}`, 없으면 `404` |
+| `PUT /api/notes/:id` | `{title?,body?}` 수정 | `200` `{id,title,body}`, 없으면 `404` |
+| `DELETE /api/notes/:id` | 삭제 | `200` `{id}`, 지운 뒤 `GET`은 `404` |
+
+코드: `api/notes/index.js`, `api/notes/[id].js` → 공통 처리 `src/notes-api.mjs`. `vercel.json`의 `functions.includeFiles`로 `aleph.config.json`을 서버 함수에 함께 싣습니다.
+
+### 다시 실행하는 방법
+
+1. Supabase SQL Editor에서 `supabase/step3-notes-api.sql`을 실행합니다(메모 `id`를 UUID로 바꾸고, 서버 전용 역할에만 읽기·쓰기 권한).
+2. Supabase → Authentication → Users에서 실습 계정 A·B를 **Auto Confirm**으로 만듭니다. 실제 개인 이메일·비밀번호는 쓰지 않고, 비밀번호는 코드·Git·채팅에 적지 않습니다.
+3. Vercel 환경변수 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`(2단계와 같음)를 유지하고 GitHub에 push합니다.
+
+### 남은 허점 (4단계에서 막을 예정)
+
+- 한 건 조회·수정·삭제(`/api/notes/:id`)는 **로그인만 확인하고 소유자는 확인하지 않습니다.** 로그인한 B가 A의 메모 id를 알면 읽고·고치고·지울 수 있습니다.
+- 로그인은 신원 확인일 뿐, 타인 자료 접근 차단은 아직 없습니다.
+
+### 직접 확인 방법
+
+- 시크릿 창에서 배포 주소를 열면 로그인 화면만 보이고 메모가 보이지 않아야 합니다. 같은 창에서 `/api/notes`를 직접 열면 `401`과 `{"error":"LOGIN_REQUIRED",…}`가 보여야 합니다.
+- A 계정으로 로그인 → 가상 메모 추가 → 수정 → 삭제(삭제 버튼 두 번)가 되고, 로그아웃하면 다시 로그인 화면으로 돌아가야 합니다.
+- `view-source:`로 첫 화면을 열어 `sb_secret`을 검색하면 0건이어야 합니다(서버 전용 키 없음).
+- `npm run bundle`의 자기 점검이 토큰 없음·무로그인 추가·위조 서명·만료·다른 대상 토큰 요청을 실제로 보내 결과를 기록합니다. 정상 A 로그인 흐름은 비밀번호가 필요해 자동 점검하지 않습니다(미실행으로 기록).
+
+---
+
+## 2단계 기록 「자료를 코드 밖으로 옮깁니다」
+
+### 2단계에서 한 것
 
 - 첫 화면(`/`)은 서버 함수 `/api/notes`(`api/notes.js`)를 불러 가상 메모 네 건을 카드로 보여 줍니다.
 - `/api/notes`는 학습용 Supabase 테이블 `public.notes`(`id`, `owner_id uuid`, `title`, `content`, `created_at`)를 서버에서 읽습니다. `owner_id`는 3단계 로그인 연결용 자리이며 아직 `auth.users` 외래키는 걸지 않았습니다.
@@ -10,7 +51,7 @@
 - 빌드(`npm run build`)는 `aleph.config.json`의 `step`이 2 이상이면 `public/data.json`을 만들지 않고(남아 있으면 지움) `public/aleph.json`만 생성합니다. 루트 `data.json`과 `public/data.json`은 저장소에서 삭제했습니다.
 - `vercel.json`이 모든 응답에 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` 머리글을 붙입니다.
 
-### 다시 실행하는 방법
+### 2단계 다시 실행 방법
 
 1. Supabase SQL Editor에서 테이블 생성·RLS·권한·가상 메모 입력 SQL을 실행합니다. 이 SQL 파일(`supabase/*.local.sql`)에는 메모 문장이 들어 있어 `.gitignore`로 Git에서 제외했습니다. 저장소에는 메모 문장을 두지 않습니다.
 2. Vercel 프로젝트 → Settings → Environment Variables에 아래 두 이름을 등록합니다. 값은 Vercel의 입력란에만 넣고 코드·Git·채팅·제출 묶음에는 넣지 않습니다.
@@ -18,9 +59,9 @@
    - `SUPABASE_SECRET_KEY`: Supabase 서버 전용 Secret key(브라우저에 내보내면 안 되는 키)
 3. GitHub에 push하면 Vercel이 다시 배포합니다. 로컬 화면 확인은 `npm run build -- --local`(서버 함수는 로컬에서 실행되지 않음).
 
-### 남은 약점 (3단계에서 막을 예정)
+### 2단계 당시 남은 약점
 
-- `/api/notes`는 아직 **로그인 확인이 없는 공개 주소**입니다. 누구나 비로그인으로 불러 가상 메모를 받을 수 있습니다. 그래서 테이블에는 가상 메모만 둡니다.
+- (3단계에서 해결) `/api/notes`는 2단계 당시 **로그인 확인이 없는 공개 주소**였습니다. 누구나 비로그인으로 불러 가상 메모를 받을 수 있습니다. 그래서 테이블에는 가상 메모만 둡니다.
 - 서버 전용 키는 RLS를 우회하므로, 3단계에서 로그인 사용자 확인과 `owner_id` 기준 제한을 서버에 넣어야 합니다.
 
 ### 공개 위치에서 메모 문장 검색 (확인 절차)
@@ -47,7 +88,7 @@
 
 ### 알려 둘 점
 
-- `npm run test:package`의 "패키징 함수 기준표" 시험은 `api/` 폴더에 시작 틀 함수 두 개만 있다고 가정하므로, 2단계 요구로 추가한 `api/notes.js` 때문에 실패합니다. 시험 파일은 바꾸지 않았습니다. `npm run test:r5`는 통과합니다.
+- 3단계에서 메모 함수를 `api/notes/` 폴더로 옮겨 `npm run test:package`와 `npm run test:r5`가 모두 통과합니다(시험 파일은 바꾸지 않음).
 
 ---
 

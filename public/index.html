@@ -10,43 +10,249 @@
     main { max-width: 760px; margin: 0 auto; padding: 44px 22px 64px; }
     .eyebrow { color: #8ad8df; font-size: 14px; font-weight: 700; letter-spacing: .08em; }
     h1 { margin: 16px 0; font-size: clamp(30px, 7vw, 48px); line-height: 1.2; }
+    h2 { font-size: 20px; margin: 30px 0 12px; }
     p { font-size: 17px; line-height: 1.7; color: #bfd0e5; }
     .notice { margin: 26px 0; padding: 18px; border: 1px solid #d07384; border-radius: 14px; color: #ffe3e8; background: #612a3544; }
+    .panel { margin: 22px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #1a2a3d; }
+    form { display: grid; gap: 10px; }
+    label { display: grid; gap: 6px; font-size: 15px; color: #bfd0e5; }
+    input, textarea { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #51667c; background: #101a28; color: #ecf4ff; }
+    textarea { min-height: 80px; resize: vertical; }
+    button { font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 10px; border: 0; background: #8ad8df; color: #0c1520; cursor: pointer; }
+    button.secondary { background: transparent; color: #8ad8df; border: 1px solid #8ad8df; }
+    button.danger { background: transparent; color: #ff9fb0; border: 1px solid #d07384; }
+    button:disabled { opacity: .5; cursor: wait; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .error { color: #ffb4c0; min-height: 1.4em; margin: 6px 0 0; font-size: 15px; }
+    .status { font-size: 15px; color: #bfd0e5; }
     ul { list-style: none; display: grid; gap: 12px; padding: 0; }
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
-    strong { display: block; font-size: 18px; margin-bottom: 5px; }
-    li span { color: #bfd0e5; }
+    li strong { display: block; font-size: 18px; margin-bottom: 5px; }
+    li .body { color: #bfd0e5; white-space: pre-wrap; display: block; margin-bottom: 10px; }
+    li .tag { font-size: 13px; color: #8ad8df; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 2단계 자료를 코드 밖으로</div>
+    <div class="eyebrow">BYTE BACK · 3단계 진짜 로그인을 붙입니다</div>
     <h1>내 자료실</h1>
-    <p>메모는 이제 공개 정적 파일이 아니라 서버 API가 학습용 DB에서 읽어 옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
-    <div class="notice">남은 약점: 서버 API(/api/notes)에 아직 로그인 확인이 없어 누구나 부를 수 있습니다. 3단계에서 막을 예정입니다.</div>
-    <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+    <p>메모는 로그인한 사람만 서버 API로 읽고 쓸 수 있습니다. 서버가 로그인 토큰을 직접 검증합니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
+    <div class="notice">남은 허점: 아직 소유자 검사가 없어 로그인한 다른 사람이 메모 번호를 알면 내 메모를 고칠 수 있습니다. 4단계에서 막을 예정입니다.</div>
+
+    <section id="login-panel" class="panel" hidden>
+      <h2>로그인</h2>
+      <form id="login-form">
+        <label>이메일 <input id="email" type="email" autocomplete="username" required></label>
+        <label>비밀번호 <input id="password" type="password" autocomplete="current-password" required></label>
+        <div class="row"><button id="login-button" type="submit">로그인</button></div>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="app-panel" hidden>
+      <div class="panel row">
+        <span id="who" class="status"></span>
+        <button id="logout-button" class="secondary" type="button">로그아웃</button>
+      </div>
+
+      <div class="panel">
+        <h2 id="editor-title">가상 메모 추가</h2>
+        <form id="note-form">
+          <input id="note-id" type="hidden">
+          <label>제목 <input id="note-title" maxlength="200" required></label>
+          <label>내용 <textarea id="note-body" maxlength="4000"></textarea></label>
+          <div class="row">
+            <button id="save-button" type="submit">추가</button>
+            <button id="cancel-edit" class="secondary" type="button" hidden>수정 취소</button>
+          </div>
+          <p id="note-error" class="error" role="alert"></p>
+        </form>
+      </div>
+
+      <h2>메모</h2>
+      <ul id="notes" aria-live="polite"></ul>
+    </section>
+
+    <p id="boot-status" class="status">불러오는 중입니다.</p>
   </main>
+
   <script type="module">
-    const list = document.querySelector('#notes');
-    try {
-      const response = await fetch('/api/notes', { cache: 'no-store' });
-      if (!response.ok) throw new Error('자료 API에서 메모를 읽을 수 없습니다.');
-      const data = await response.json();
-      if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-      list.replaceChildren(...data.notes.map(note => {
+    // 공개용 값만 둡니다. Project URL과 publishable key는 브라우저에 내보내도 되는 값입니다.
+    // 서버 전용 Secret key는 이 파일에 절대 넣지 않습니다.
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+    const SUPABASE_URL = 'https://ztcigojycauztegwvjfn.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ogxp9EWjNlWXe4m3uDMeKw_fmo9pdL9';
+
+    const $ = selector => document.querySelector(selector);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    let session = null;
+
+    const loginReasons = {
+      invalid_credentials: '이메일 또는 비밀번호가 맞지 않습니다.',
+      email_not_confirmed: '이메일 인증이 끝나지 않은 계정입니다.',
+      user_banned: '사용이 정지된 계정입니다.',
+      over_request_rate_limit: '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.',
+    };
+
+    async function api(path, options = {}) {
+      const headers = { ...(options.headers ?? {}) };
+      if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+      const response = await fetch(path, {
+        ...options, headers, cache: 'no-store',
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+      let data = null;
+      try { data = await response.json(); } catch { /* 본문 없음 */ }
+      if (!response.ok) {
+        const error = new Error(data?.message ?? `요청이 거부되었습니다 (HTTP ${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+    function resetEditor() {
+      $('#note-id').value = '';
+      $('#note-title').value = '';
+      $('#note-body').value = '';
+      $('#editor-title').textContent = '가상 메모 추가';
+      $('#save-button').textContent = '추가';
+      $('#cancel-edit').hidden = true;
+      $('#note-error').textContent = '';
+    }
+
+    function renderNotes(notes) {
+      const list = $('#notes');
+      if (!notes.length) {
+        const item = document.createElement('li');
+        item.textContent = '아직 메모가 없습니다. 위에서 가상 메모를 추가해 보세요.';
+        list.replaceChildren(item);
+        return;
+      }
+      list.replaceChildren(...notes.map(note => {
         const item = document.createElement('li');
         const title = document.createElement('strong');
-        const content = document.createElement('span');
+        const body = document.createElement('span');
+        const tag = document.createElement('span');
+        const actions = document.createElement('div');
+        const edit = document.createElement('button');
+        const remove = document.createElement('button');
         title.textContent = note.title;
-        content.textContent = note.content;
-        item.append(title, content);
+        body.className = 'body';
+        body.textContent = note.body;
+        tag.className = 'tag';
+        tag.textContent = `id ${note.id}`;
+        actions.className = 'row';
+        edit.type = 'button'; edit.className = 'secondary'; edit.textContent = '수정';
+        remove.type = 'button'; remove.className = 'danger'; remove.textContent = '삭제';
+        edit.addEventListener('click', () => {
+          $('#note-id').value = note.id;
+          $('#note-title').value = note.title;
+          $('#note-body').value = note.body;
+          $('#editor-title').textContent = '가상 메모 수정';
+          $('#save-button').textContent = '수정 저장';
+          $('#cancel-edit').hidden = false;
+          $('#note-title').focus();
+        });
+        remove.addEventListener('click', async () => {
+          if (!confirmDelete(note)) return;
+          remove.disabled = true;
+          try {
+            await api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'DELETE' });
+            await loadNotes();
+          } catch (error) {
+            $('#note-error').textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        actions.append(edit, remove);
+        item.append(title, body, actions, tag);
         return item;
       }));
-    } catch (error) {
-      const item = document.createElement('li');
-      item.textContent = error.message;
-      list.replaceChildren(item);
     }
+
+    // 브라우저 확인 대화상자 대신 두 번 누르기로 삭제를 확인합니다.
+    const pendingDelete = new Set();
+    function confirmDelete(note) {
+      if (pendingDelete.has(note.id)) { pendingDelete.delete(note.id); return true; }
+      pendingDelete.add(note.id);
+      $('#note-error').textContent = `「${note.title}」을(를) 지우려면 삭제를 한 번 더 누르세요.`;
+      setTimeout(() => pendingDelete.delete(note.id), 5000);
+      return false;
+    }
+
+    async function loadNotes() {
+      try {
+        renderNotes(await api('/api/notes'));
+      } catch (error) {
+        const item = document.createElement('li');
+        item.textContent = error.message;
+        $('#notes').replaceChildren(item);
+      }
+    }
+
+    async function showState(nextSession) {
+      session = nextSession;
+      $('#boot-status').hidden = true;
+      $('#login-panel').hidden = Boolean(session);
+      $('#app-panel').hidden = !session;
+      if (session) {
+        $('#who').textContent = `${session.user?.email ?? '로그인 사용자'} 로 로그인됨`;
+        resetEditor();
+        await loadNotes();
+      } else {
+        $('#notes').replaceChildren();
+        $('#password').value = '';
+      }
+    }
+
+    $('#login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      $('#login-error').textContent = '';
+      $('#login-button').disabled = true;
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: $('#email').value.trim(), password: $('#password').value,
+      });
+      $('#login-button').disabled = false;
+      if (error) {
+        $('#login-error').textContent = `로그인 실패: ${loginReasons[error.code] ?? error.message}`;
+        return;
+      }
+      await showState(data.session);
+    });
+
+    $('#logout-button').addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      await showState(null);
+    });
+
+    $('#cancel-edit').addEventListener('click', resetEditor);
+
+    $('#note-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      $('#note-error').textContent = '';
+      $('#save-button').disabled = true;
+      const id = $('#note-id').value;
+      const note = { title: $('#note-title').value, body: $('#note-body').value };
+      try {
+        if (id) await api(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', body: note });
+        else await api('/api/notes', { method: 'POST', body: note });
+        resetEditor();
+        await loadNotes();
+      } catch (error) {
+        $('#note-error').textContent = error.message;
+      } finally {
+        $('#save-button').disabled = false;
+      }
+    });
+
+    supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (nextSession?.access_token !== session?.access_token) session = nextSession;
+    });
+    const { data } = await supabase.auth.getSession();
+    await showState(data.session);
   </script>
 </body>
 </html>
