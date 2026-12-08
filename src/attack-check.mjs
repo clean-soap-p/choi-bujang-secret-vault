@@ -3,6 +3,7 @@
 export async function runAttackChecks(config) {
   if (config.step === 2) return runStep2Checks(config);
   if (config.step === 3) return runStep3Checks(config);
+  if (config.step === 4) return runStep4Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -198,5 +199,40 @@ async function runStep3Checks(config) {
 
   results.push({ attackId: 'login_a_crud', expected: '정상 A 로그인 뒤 가상 메모 추가·수정·삭제 가능',
     observed: '미실행: 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 직접 확인' });
+  return results;
+}
+
+// 4단계 자기 점검: 3단계의 무로그인·잘못된 토큰 거부를 다시 확인하고,
+// 공개(publishable) 키로 Supabase Data API에 직접 메모를 읽어 보는 요청을 실제로 보냅니다.
+// A/B 교차 접근은 실습 계정 비밀번호가 필요해 자동 점검하지 않고 미실행으로 남깁니다.
+async function runStep4Checks(config) {
+  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud');
+  const expected = '공개 키로 직접 조회 시 401·403 거부 또는 0건';
+  let observed;
+  try {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    const publishable = /sb_publishable_[A-Za-z0-9_-]+/u.exec(page)?.[0];
+    const origin = new URL(config.identityProvider.issuer).origin;
+    if (!publishable) {
+      observed = '미실행: 화면 코드에서 publishable key를 찾지 못함';
+    } else {
+      const response = await fetch(`${origin}/rest/v1/notes?select=id&limit=5`, {
+        headers: { apikey: publishable },
+        redirect: 'error', signal: AbortSignal.timeout(10000),
+      });
+      let detail = '';
+      try {
+        const data = await response.json();
+        detail = Array.isArray(data) ? `, 행 ${data.length}건` : `, 오류 코드 ${String(data?.code ?? '없음').slice(0, 20)}`;
+      } catch { detail = ', JSON 아님'; }
+      observed = `publishable key로 GET /rest/v1/notes → HTTP ${response.status}${detail}`;
+    }
+  } catch (error) {
+    observed = failedRequest(error);
+  }
+  results.push({ attackId: 'anon_data_api_read', expected, observed });
+  results.push({ attackId: 'cross_account_access', expected: 'B가 A의 메모 조회·수정·삭제 시 거부(404), 각자 자기 메모는 허용',
+    observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 A·B로 직접 확인' });
   return results;
 }

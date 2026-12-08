@@ -1,8 +1,9 @@
-// 3단계: 로그인 확인이 붙은 메모 API의 공통 처리.
+// 3~4단계: 로그인 확인과 소유자 검사가 붙은 메모 API의 공통 처리.
 // - 신원은 시작 틀의 src/verify-login.mjs가 Authorization: Bearer 토큰으로만 확인합니다.
 //   브라우저가 본문·쿼리로 보낸 userId·role·owner_id는 읽지도 믿지도 않습니다.
 // - DB는 서버 전용 키(SUPABASE_SECRET_KEY)로만 읽고 씁니다. 키는 응답·로그에 넣지 않습니다.
-// - 남은 허점(4단계에서 막음): 한 건 조회·수정·삭제에 소유자 검사가 없어 B가 A의 메모를 고칠 수 있습니다.
+// - 4단계: 읽기·추가·수정·삭제 모두 서버가 검증한 사용자 ID와 DB의 owner_id가 같을 때만 허용합니다.
+//   조건이 맞지 않으면 기본 거부합니다. 남의 메모는 있는지 여부도 알리지 않도록 404로 답합니다.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -92,10 +93,10 @@ export async function handleCollection(request, response, deps) {
   const { user, db } = ctx;
 
   if (request.method === 'GET') {
-    // 로그인 사용자의 메모 + 소유자가 없는 공용 가상 예시 메모(2단계에서 옮긴 네 건).
+    // 로그인 사용자 본인 소유의 메모만 돌려줍니다.
     const { data, error } = await db.from('notes')
       .select('id, title, content')
-      .or(`owner_id.eq.${user.userId},owner_id.is.null`)
+      .eq('owner_id', user.userId)
       .order('created_at', { ascending: true });
     if (error || !Array.isArray(data)) return dbFailed(response, error);
     send(response, 200, data.map(toNote));
@@ -131,7 +132,7 @@ export async function handleCollection(request, response, deps) {
 }
 
 // /api/notes/:id : GET(한 건), PUT(수정), DELETE(삭제)
-// 4단계 전이라 로그인만 확인하고 소유자는 확인하지 않습니다(알려진 허점).
+// 모든 쿼리에 id와 함께 owner_id = 검증된 사용자 ID 조건을 붙입니다. 맞는 행이 없으면 404.
 export async function handleItem(request, response, deps) {
   if (!['GET', 'PUT', 'DELETE'].includes(request.method)) {
     response.setHeader('Allow', 'GET, PUT, DELETE');
@@ -140,7 +141,7 @@ export async function handleItem(request, response, deps) {
   }
   const ctx = await authenticate(request, response, deps);
   if (!ctx) return;
-  const { db } = ctx;
+  const { user, db } = ctx;
 
   const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
   if (typeof rawId !== 'string' || !UUID.test(rawId)) {
@@ -150,7 +151,8 @@ export async function handleItem(request, response, deps) {
   const id = rawId.toLowerCase();
 
   if (request.method === 'GET') {
-    const { data, error } = await db.from('notes').select('id, title, content').eq('id', id).maybeSingle();
+    const { data, error } = await db.from('notes').select('id, title, content')
+      .eq('id', id).eq('owner_id', user.userId).maybeSingle();
     if (error) return dbFailed(response, error);
     if (!data) return send(response, 404, { error: 'NOTE_NOT_FOUND' });
     send(response, 200, toNote(data));
@@ -158,7 +160,8 @@ export async function handleItem(request, response, deps) {
   }
 
   if (request.method === 'DELETE') {
-    const { data, error } = await db.from('notes').delete().eq('id', id).select('id');
+    const { data, error } = await db.from('notes').delete()
+      .eq('id', id).eq('owner_id', user.userId).select('id');
     if (error) return dbFailed(response, error);
     if (!data?.length) return send(response, 404, { error: 'NOTE_NOT_FOUND' });
     send(response, 200, { id });
@@ -169,6 +172,14 @@ export async function handleItem(request, response, deps) {
   if (!input) {
     send(response, 400, { error: 'INVALID_JSON', message: '{title,body} 형식의 JSON을 보내 주세요.' });
     return;
+  }
+  // 새 행의 소유자도 본인이어야 합니다. 본문으로 소유자를 바꾸려는 요청은 거부하고,
+  // owner_id 칸은 수정 대상에 절대 넣지 않습니다.
+  for (const key of ['owner_id', 'ownerId', 'userId', 'user_id']) {
+    if (input[key] !== undefined && input[key] !== user.userId) {
+      send(response, 403, { error: 'OWNER_CHANGE_FORBIDDEN', message: '메모 소유자는 바꿀 수 없습니다.' });
+      return;
+    }
   }
   const changes = {};
   if (input.title !== undefined) {
@@ -190,7 +201,9 @@ export async function handleItem(request, response, deps) {
     return;
   }
   changes.updated_at = new Date().toISOString();
-  const { data, error } = await db.from('notes').update(changes).eq('id', id)
+  // 기존 행 조건(id + 본인 소유)에 맞는 행만 고칩니다. 남의 행이면 0건 → 404.
+  const { data, error } = await db.from('notes').update(changes)
+    .eq('id', id).eq('owner_id', user.userId)
     .select('id, title, content').maybeSingle();
   if (error) return dbFailed(response, error);
   if (!data) return send(response, 404, { error: 'NOTE_NOT_FOUND' });

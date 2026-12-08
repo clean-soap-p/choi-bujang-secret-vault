@@ -1,8 +1,36 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 3단계 「진짜 로그인을 붙입니다」
+## 현재 단계: 4단계 「로그인해도 내 자료만 보이게 합니다」
 
 ### 지금 작동하는 것
+
+- 메모 API의 읽기·추가·수정·삭제가 모두 **서버가 검증한 사용자 ID = DB의 `owner_id`**일 때만 허용됩니다(`src/notes-api.mjs`). 조건이 맞지 않으면 기본 거부합니다.
+  - 목록 `GET /api/notes`: 본인 소유 메모만 돌려줍니다.
+  - 한 건 `GET`·`PUT`·`DELETE /api/notes/:id`: 쿼리에 `id`와 `owner_id = 본인`을 함께 걸어, 남의 메모는 존재 여부도 알리지 않고 `404`로 거부합니다.
+  - 추가 `POST`: URL·본문의 `owner_id`는 무시하고 검증된 ID로 저장합니다.
+  - 수정 `PUT`: 기존 행은 본인 소유 조건으로만 찾고, 본문으로 소유자를 다른 사람으로 바꾸려 하면 `403 OWNER_CHANGE_FORBIDDEN`. `owner_id` 칸은 수정 대상에 넣지 않으므로 새 행의 소유자도 본인으로 유지됩니다.
+  - 응답·본문 모양(`{id,title,body}`, 수정 본문 `{title,body}`)과 `allowedRoutes`는 3단계와 같습니다.
+- DB `public.notes`에 RLS 정책 4개(SELECT·DELETE는 `USING`, INSERT는 `WITH CHECK`, UPDATE는 둘 다, 모두 `auth.uid() = owner_id`)와 최소 권한(anon 없음, authenticated는 SELECT·INSERT·UPDATE·DELETE만)을 적용했습니다(`supabase/step4-rls.sql`). 앱 서버는 service_role로 접속해 RLS를 우회하므로 서버 소유자 검사가 1차 방어선이고, RLS는 Data API 직접 접근에 대한 2차 방어선입니다.
+- 기존 가상 메모 네 건은 A 소유, B 소유 시험 메모 한 건이 있습니다(`supabase/step4-owners.sql`, 이메일로 `auth.users`에서 ID 조회).
+
+### 다시 실행하는 방법
+
+1. SQL Editor에서 `supabase/step4-owners.sql` 실행 → 소유자별 메모 수 확인(A 4건, B 1건).
+2. `supabase/step4-rls.sql`의 확인 쿼리로 적용 전 권한 기록 → 적용 부분 실행 → 같은 확인 쿼리로 적용 후 비교.
+3. GitHub에 push하면 Vercel이 다시 배포합니다(환경변수는 3단계와 같음).
+
+### 직접 확인 방법
+
+- 크롬 시크릿 창들은 로그인 저장소를 서로 공유하므로, A는 크롬 시크릿 창에서, B는 다른 브라우저(예: Edge InPrivate 창)에서 로그인합니다. A 창에는 A의 메모만, B 창에는 B의 메모만 보여야 합니다.
+- A 메모의 id(카드 아래 표시)를 B 창의 주소 `/api/notes/<id>`로 직접 열어도 메모가 보이지 않아야 합니다(브라우저 주소창 요청에는 토큰이 없어 `401`, 앱 안에서 B 토큰으로 요청하면 `404`).
+- A·B 각자 자기 메모 추가·수정·삭제는 계속 되어야 합니다.
+- `npm run bundle`의 자기 점검은 무로그인·잘못된 토큰 거부와 publishable key로 Data API 직접 조회 거부를 실제로 확인합니다. A·B 교차 접근은 비밀번호가 필요해 미실행으로 기록합니다.
+
+---
+
+## 3단계 기록 「진짜 로그인을 붙입니다」
+
+### 3단계에서 한 것
 
 - 첫 화면에서 Supabase Auth 이메일·비밀번호로 로그인·로그아웃합니다(공식 SDK `signInWithPassword`·`signOut`). 로그인 실패 이유는 화면에 표시합니다. 화면 코드에는 공개용 Project URL과 publishable key만 있고, 서버 전용 Secret key는 없습니다.
 - 메모 API는 모든 요청에서 `Authorization: Bearer <토큰>`을 시작 틀의 `src/verify-login.mjs`(수정하지 않음)로 검사합니다. 토큰이 없거나 서명·만료·대상(aud)·발급자 검사에 실패하면 `401`과 JSON 오류(`LOGIN_REQUIRED`)만 돌려주고 메모는 주지 않습니다.
@@ -13,7 +41,7 @@
 
 | 경로 | 동작 | 응답 |
 |---|---|---|
-| `GET /api/notes` | 로그인 사용자의 메모 목록(+ 소유자 없는 공용 가상 예시 네 건) | `200` `[{id,title,body}]` |
+| `GET /api/notes` | 로그인 사용자의 메모 목록(3단계 당시 소유자 없는 예시 포함, 4단계부터 본인 것만) | `200` `[{id,title,body}]` |
 | `POST /api/notes` | `{id?,title,body}` 추가. `id`(UUID)가 없으면 서버가 만듦 | `201` `{id}` (같은 id면 `409`) |
 | `GET /api/notes/:id` | 한 건 조회 | `200` `{id,title,body}`, 없으면 `404` |
 | `PUT /api/notes/:id` | `{title?,body?}` 수정 | `200` `{id,title,body}`, 없으면 `404` |
@@ -21,18 +49,18 @@
 
 코드: `api/notes/index.js`, `api/notes/[id].js` → 공통 처리 `src/notes-api.mjs`. `vercel.json`의 `functions.includeFiles`로 `aleph.config.json`을 서버 함수에 함께 싣습니다.
 
-### 다시 실행하는 방법
+### 3단계 다시 실행 방법
 
 1. Supabase SQL Editor에서 `supabase/step3-notes-api.sql`을 실행합니다(메모 `id`를 UUID로 바꾸고, 서버 전용 역할에만 읽기·쓰기 권한).
 2. Supabase → Authentication → Users에서 실습 계정 A·B를 **Auto Confirm**으로 만듭니다. 실제 개인 이메일·비밀번호는 쓰지 않고, 비밀번호는 코드·Git·채팅에 적지 않습니다.
 3. Vercel 환경변수 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`(2단계와 같음)를 유지하고 GitHub에 push합니다.
 
-### 남은 허점 (4단계에서 막을 예정)
+### 3단계 당시 남은 허점 (4단계에서 해결)
 
 - 한 건 조회·수정·삭제(`/api/notes/:id`)는 **로그인만 확인하고 소유자는 확인하지 않습니다.** 로그인한 B가 A의 메모 id를 알면 읽고·고치고·지울 수 있습니다.
 - 로그인은 신원 확인일 뿐, 타인 자료 접근 차단은 아직 없습니다.
 
-### 직접 확인 방법
+### 3단계 직접 확인 방법
 
 - 시크릿 창에서 배포 주소를 열면 로그인 화면만 보이고 메모가 보이지 않아야 합니다. 같은 창에서 `/api/notes`를 직접 열면 `401`과 `{"error":"LOGIN_REQUIRED",…}`가 보여야 합니다.
 - A 계정으로 로그인 → 가상 메모 추가 → 수정 → 삭제(삭제 버튼 두 번)가 되고, 로그아웃하면 다시 로그인 화면으로 돌아가야 합니다.
