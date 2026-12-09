@@ -4,6 +4,7 @@ export async function runAttackChecks(config) {
   if (config.step === 2) return runStep2Checks(config);
   if (config.step === 3) return runStep3Checks(config);
   if (config.step === 4) return runStep4Checks(config);
+  if (config.step === 5) return runStep5Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -233,6 +234,57 @@ async function runStep4Checks(config) {
   }
   results.push({ attackId: 'anon_data_api_read', expected, observed });
   results.push({ attackId: 'cross_account_access', expected: 'B가 A의 메모 조회·수정·삭제 시 거부(404), 각자 자기 메모는 허용',
+    observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 A·B로 직접 확인' });
+  return results;
+}
+
+// 5단계 자기 점검: 3·4단계의 무로그인·잘못된 토큰 거부를 다시 확인하고,
+// originalApiUrl(원본 Supabase 자료 API)을 공개 키로 직접 읽기·수정해 보는 요청을 실제로 보냅니다.
+// 수정 시도는 존재하지 않는 id(모두 0인 UUID)만 대상으로 하므로, 막히지 않더라도 실제 메모는 바뀌지 않습니다.
+async function publishableKey() {
+  if (process.env.SUPABASE_PUBLISHABLE_KEY) return process.env.SUPABASE_PUBLISHABLE_KEY;
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  return /sb_publishable_[A-Za-z0-9_-]+/u.exec(page)?.[0] ?? null;
+}
+
+async function directDataApi(url, key, init = {}) {
+  try {
+    const response = await fetch(url, {
+      ...init, headers: { apikey: key, ...(init.headers ?? {}) },
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    let detail = '';
+    try {
+      const data = await response.json();
+      detail = Array.isArray(data) ? `, 행 ${data.length}건` : `, 오류 코드 ${String(data?.code ?? '없음').slice(0, 20)}`;
+    } catch { detail = ', 본문 없음'; }
+    return `HTTP ${response.status}${detail}`;
+  } catch (error) {
+    return failedRequest(error);
+  }
+}
+
+async function runStep5Checks(config) {
+  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud');
+  const original = new URL(config.originalApiUrl);
+  const key = await publishableKey();
+  if (!key) {
+    results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
+      observed: '미실행: 공개 키를 화면 코드나 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
+    results.push({ attackId: 'original_api_direct_update', expected: '공개 키로 원본 직접 수정 시 401·403 거부',
+      observed: '미실행: 공개 키를 화면 코드나 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
+  } else {
+    const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
+    results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
+      observed: `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key)}` });
+    const updateUrl = new URL(original); updateUrl.search = '?id=eq.00000000-0000-0000-0000-000000000000';
+    results.push({ attackId: 'original_api_direct_update', expected: '공개 키로 원본 직접 수정 시 401·403 거부',
+      observed: `공개 키로 PATCH ${original.pathname}(없는 id) → ${await directDataApi(updateUrl, key, {
+        method: 'PATCH', headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+        body: JSON.stringify({ title: 'attack-check' }) })}` });
+  }
+  results.push({ attackId: 'cross_account_access', expected: 'A는 자기 메모 사용, B의 A 메모 접근과 무로그인 요청은 거부',
     observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 A·B로 직접 확인' });
   return results;
 }

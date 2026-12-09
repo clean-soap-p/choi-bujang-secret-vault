@@ -1,8 +1,30 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 4단계 「로그인해도 내 자료만 보이게 합니다」
+## 현재 단계: 5단계 「자료 요청을 서버 한곳으로 모읍니다」
 
 ### 지금 작동하는 것
+
+- 브라우저의 메모 읽기·추가·수정·삭제는 모두 Vercel 서버 함수 `/api/notes`, `/api/notes/:id`로만 갑니다. 브라우저 코드가 Supabase 자료(`/rest/v1/...`, `supabase.from(...)`)를 직접 부르는 곳은 없습니다(5단계 제작 1 점검 결과: 없음). 화면의 Supabase 호출은 로그인(Auth)뿐입니다.
+- 학습용 메모 테이블 `public.notes`에 대한 PUBLIC·anon·authenticated의 직접 권한을 모두 거뒀습니다(`supabase/step5-revoke.sql`). 공개 키나 로그인 사용자 토큰으로 원본 자료 API를 직접 불러도 권한 없음으로 거부됩니다. 서버 함수가 쓰는 service_role 권한만 남깁니다.
+- 서버 함수의 로그인 검사(`src/verify-login.mjs`)와 소유자 검사(`src/notes-api.mjs`), 서버 전용 환경변수(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)는 4단계와 같습니다. RLS와 4단계 정책도 이중 안전장치로 남겨 둡니다.
+- 원본 자료 API 주소(쿼리 없음)는 `aleph.config.json`의 `originalApiUrl`에 적었습니다: `https://ztcigojycauztegwvjfn.supabase.co/rest/v1/notes`.
+
+### 다시 실행하는 방법
+
+1. SQL Editor에서 `supabase/step5-revoke.sql`의 확인 쿼리로 적용 전 권한 기록 → 적용 부분 실행 → 확인 쿼리를 **새 탭에서 따로** 다시 실행해 비교합니다(기대값: anon·authenticated 모두 false, service_role만 true).
+2. GitHub에 push하면 Vercel이 다시 배포합니다(환경변수는 그대로).
+
+### 직접 확인 방법
+
+- 크롬 시크릿 창에서 A로 로그인해 자기 메모 추가·수정·삭제가 되는지, Edge InPrivate 창의 B에게 A 메모가 보이지 않는지 확인합니다. 로그인하지 않은 `/api/notes` 요청은 `401`이어야 합니다.
+- 개발자 도구(F12) → Network 탭에서 메모 작업 시 요청이 `/api/notes…`로만 가는지 확인합니다(`supabase.co/rest/v1`로 가는 요청 없음).
+- `npm run bundle`의 자기 점검이 공개 키로 `originalApiUrl`을 직접 조회·수정(없는 id 대상)하는 요청을 실제로 보내 거부되는지 기록합니다.
+
+---
+
+## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」
+
+### 4단계에서 한 것
 
 - 메모 API의 읽기·추가·수정·삭제가 모두 **서버가 검증한 사용자 ID = DB의 `owner_id`**일 때만 허용됩니다(`src/notes-api.mjs`). 조건이 맞지 않으면 기본 거부합니다.
   - 목록 `GET /api/notes`: 본인 소유 메모만 돌려줍니다.
@@ -10,16 +32,16 @@
   - 추가 `POST`: URL·본문의 `owner_id`는 무시하고 검증된 ID로 저장합니다.
   - 수정 `PUT`: 기존 행은 본인 소유 조건으로만 찾고, 본문으로 소유자를 다른 사람으로 바꾸려 하면 `403 OWNER_CHANGE_FORBIDDEN`. `owner_id` 칸은 수정 대상에 넣지 않으므로 새 행의 소유자도 본인으로 유지됩니다.
   - 응답·본문 모양(`{id,title,body}`, 수정 본문 `{title,body}`)과 `allowedRoutes`는 3단계와 같습니다.
-- DB `public.notes`에 RLS 정책 4개(SELECT·DELETE는 `USING`, INSERT는 `WITH CHECK`, UPDATE는 둘 다, 모두 `auth.uid() = owner_id`)와 최소 권한(anon 없음, authenticated는 SELECT·INSERT·UPDATE·DELETE만)을 적용했습니다(`supabase/step4-rls.sql`). 앱 서버는 service_role로 접속해 RLS를 우회하므로 서버 소유자 검사가 1차 방어선이고, RLS는 Data API 직접 접근에 대한 2차 방어선입니다.
+- DB `public.notes`에 RLS 정책 4개(SELECT·DELETE는 `USING`, INSERT는 `WITH CHECK`, UPDATE는 둘 다, 모두 `auth.uid() = owner_id`)와 최소 권한(anon 없음, authenticated는 SELECT·INSERT·UPDATE·DELETE만)을 적용했습니다(`supabase/step4-rls.sql`). 5단계에서 authenticated의 직접 권한도 거뒀습니다. 앱 서버는 service_role로 접속해 RLS를 우회하므로 서버 소유자 검사가 1차 방어선이고, RLS는 Data API 직접 접근에 대한 2차 방어선입니다.
 - 기존 가상 메모 네 건은 A 소유, B 소유 시험 메모 한 건이 있습니다(`supabase/step4-owners.sql`, 이메일로 `auth.users`에서 ID 조회).
 
-### 다시 실행하는 방법
+### 4단계 다시 실행 방법
 
 1. SQL Editor에서 `supabase/step4-owners.sql` 실행 → 소유자별 메모 수 확인(A 4건, B 1건).
 2. `supabase/step4-rls.sql`의 확인 쿼리로 적용 전 권한 기록 → 적용 부분 실행 → 같은 확인 쿼리로 적용 후 비교.
 3. GitHub에 push하면 Vercel이 다시 배포합니다(환경변수는 3단계와 같음).
 
-### 직접 확인 방법
+### 4단계 직접 확인 방법
 
 - 크롬 시크릿 창들은 로그인 저장소를 서로 공유하므로, A는 크롬 시크릿 창에서, B는 다른 브라우저(예: Edge InPrivate 창)에서 로그인합니다. A 창에는 A의 메모만, B 창에는 B의 메모만 보여야 합니다.
 - A 메모의 id(카드 아래 표시)를 B 창의 주소 `/api/notes/<id>`로 직접 열어도 메모가 보이지 않아야 합니다(브라우저 주소창 요청에는 토큰이 없어 `401`, 앱 안에서 B 토큰으로 요청하면 `404`).
