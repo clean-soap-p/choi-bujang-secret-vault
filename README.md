@@ -4,7 +4,8 @@
 
 ### 지금 작동하는 것
 
-- 브라우저의 메모 읽기·추가·수정·삭제는 모두 Vercel 서버 함수 `/api/notes`, `/api/notes/:id`로만 갑니다. 브라우저 코드가 Supabase 자료(`/rest/v1/...`, `supabase.from(...)`)를 직접 부르는 곳은 없습니다(5단계 제작 1 점검 결과: 없음). 화면의 Supabase 호출은 로그인(Auth)뿐입니다.
+- 브라우저의 메모 읽기·추가·수정·삭제는 모두 Vercel 서버 함수 `/api/notes`, `/api/notes/:id`로만 갑니다. 브라우저 코드가 Supabase 자료(`/rest/v1/...`, `supabase.from(...)`)를 직접 부르는 곳은 없었습니다(5단계 제작 1 점검 결과: 없음).
+- (가점) 로그인·로그아웃도 서버 함수 `POST /api/auth/login`, `POST /api/auth/logout`(`src/auth-api.mjs`)로 옮겨 **화면 코드에 Supabase 주소·공개 키가 하나도 없습니다.** 서버가 공식 SDK(`signInWithPassword`)로 비밀번호를 확인하고 접근 토큰과 만료 시각만 돌려주며(refresh token은 브라우저로 보내지 않음), 화면은 토큰을 그 탭의 `sessionStorage`에만 둡니다. 토큰이 만료되면 다시 로그인합니다.
 - 학습용 메모 테이블 `public.notes`에 대한 PUBLIC·anon·authenticated의 직접 권한을 모두 거뒀습니다(`supabase/step5-revoke.sql`). 공개 키나 로그인 사용자 토큰으로 원본 자료 API를 직접 불러도 권한 없음으로 거부됩니다. 서버 함수가 쓰는 service_role 권한만 남깁니다.
 - 서버 함수의 로그인 검사(`src/verify-login.mjs`)와 소유자 검사(`src/notes-api.mjs`), 서버 전용 환경변수(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)는 4단계와 같습니다. RLS와 4단계 정책도 이중 안전장치로 남겨 둡니다.
 - 원본 자료 API 주소(쿼리 없음)는 `aleph.config.json`의 `originalApiUrl`에 적었습니다: `https://ztcigojycauztegwvjfn.supabase.co/rest/v1/notes`.
@@ -18,7 +19,8 @@
 
 - 크롬 시크릿 창에서 A로 로그인해 자기 메모 추가·수정·삭제가 되는지, Edge InPrivate 창의 B에게 A 메모가 보이지 않는지 확인합니다. 로그인하지 않은 `/api/notes` 요청은 `401`이어야 합니다.
 - 개발자 도구(F12) → Network 탭에서 메모 작업 시 요청이 `/api/notes…`로만 가는지 확인합니다(`supabase.co/rest/v1`로 가는 요청 없음).
-- `npm run bundle`의 자기 점검이 공개 키로 `originalApiUrl`을 직접 조회·수정(없는 id 대상)하는 요청을 실제로 보내 거부되는지 기록합니다.
+- `npm run bundle`의 자기 점검이 공개 키로 `originalApiUrl`을 직접 조회·수정(없는 id 대상)하는 요청을 실제로 보내 거부되는지 기록합니다. 화면 코드에 공개 키가 없으므로, 실행 전에 PowerShell에서 `$env:SUPABASE_PUBLISHABLE_KEY="sb_publishable_…"`로 공개 키를 넣어 둡니다(넣지 않으면 이 두 점검은 미실행으로 기록).
+- `view-source:`로 첫 화면을 열어 `sb_publishable`, `sb_secret`, `supabase`를 검색하면 모두 0건이어야 합니다.
 
 ---
 

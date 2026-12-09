@@ -78,22 +78,26 @@
   </main>
 
   <script type="module">
-    // 공개용 값만 둡니다. Project URL과 publishable key는 브라우저에 내보내도 되는 값입니다.
-    // 서버 전용 Secret key는 이 파일에 절대 넣지 않습니다.
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-    const SUPABASE_URL = 'https://ztcigojycauztegwvjfn.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ogxp9EWjNlWXe4m3uDMeKw_fmo9pdL9';
-
+    // 화면 코드에는 Supabase 주소나 키를 두지 않습니다. 로그인·로그아웃·메모 모두 이 사이트의 서버 함수만 부릅니다.
+    // 로그인 토큰은 이 탭의 sessionStorage에만 두고, 탭을 닫거나 로그아웃하면 지웁니다.
     const $ = selector => document.querySelector(selector);
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const STORE = 'byteback.session';
     let session = null;
 
-    const loginReasons = {
-      invalid_credentials: '이메일 또는 비밀번호가 맞지 않습니다.',
-      email_not_confirmed: '이메일 인증이 끝나지 않은 계정입니다.',
-      user_banned: '사용이 정지된 계정입니다.',
-      over_request_rate_limit: '로그인 시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.',
-    };
+    function loadStoredSession() {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STORE) ?? 'null');
+        if (saved?.access_token && Number(saved.expires_at) * 1000 > Date.now() + 30000) return saved;
+      } catch { /* 저장소를 못 쓰면 다시 로그인 */ }
+      clearStoredSession();
+      return null;
+    }
+    function storeSession(value) {
+      try { sessionStorage.setItem(STORE, JSON.stringify(value)); } catch { /* 이 탭 안에서만 유지 */ }
+    }
+    function clearStoredSession() {
+      try { sessionStorage.removeItem(STORE); } catch { /* 무시 */ }
+    }
 
     async function api(path, options = {}) {
       const headers = { ...(options.headers ?? {}) };
@@ -105,6 +109,11 @@
       });
       let data = null;
       try { data = await response.json(); } catch { /* 본문 없음 */ }
+      if (response.status === 401 && session && !path.startsWith('/api/auth/')) {
+        clearStoredSession();
+        await showState(null);
+        $('#login-error').textContent = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+      }
       if (!response.ok) {
         const error = new Error(data?.message ?? `요청이 거부되었습니다 (HTTP ${response.status}).`);
         error.status = response.status;
@@ -199,7 +208,7 @@
       $('#login-panel').hidden = Boolean(session);
       $('#app-panel').hidden = !session;
       if (session) {
-        $('#who').textContent = `${session.user?.email ?? '로그인 사용자'} 로 로그인됨`;
+        $('#who').textContent = `${session.email ?? '로그인 사용자'} 로 로그인됨`;
         resetEditor();
         await loadNotes();
       } else {
@@ -212,19 +221,22 @@
       event.preventDefault();
       $('#login-error').textContent = '';
       $('#login-button').disabled = true;
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: $('#email').value.trim(), password: $('#password').value,
-      });
-      $('#login-button').disabled = false;
-      if (error) {
-        $('#login-error').textContent = `로그인 실패: ${loginReasons[error.code] ?? error.message}`;
-        return;
+      try {
+        const data = await api('/api/auth/login', {
+          method: 'POST', body: { email: $('#email').value.trim(), password: $('#password').value },
+        });
+        storeSession(data);
+        await showState(data);
+      } catch (error) {
+        $('#login-error').textContent = `로그인 실패: ${error.message}`;
+      } finally {
+        $('#login-button').disabled = false;
       }
-      await showState(data.session);
     });
 
     $('#logout-button').addEventListener('click', async () => {
-      await supabase.auth.signOut();
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch { /* 화면 토큰은 아래에서 지움 */ }
+      clearStoredSession();
       await showState(null);
     });
 
@@ -248,11 +260,7 @@
       }
     });
 
-    supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (nextSession?.access_token !== session?.access_token) session = nextSession;
-    });
-    const { data } = await supabase.auth.getSession();
-    await showState(data.session);
+    await showState(loadStoredSession());
   </script>
 </body>
 </html>
