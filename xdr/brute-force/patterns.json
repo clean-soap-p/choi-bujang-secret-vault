@@ -1,0 +1,52 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "brute-force",
+  "source": "MITRE ATT&CK T1110 Brute Force (https://attack.mitre.org/techniques/T1110/)",
+  "patterns": [
+    {
+      "name": "password-guessing-burst",
+      "technique": "T1110.001",
+      "action": "block",
+      "find": {
+        "sameSourceIp": true,
+        "minFailures": 30,
+        "maxWindowMinutes": 5,
+        "noSuccessAfter": true
+      },
+      "basis": "T1110.001(비밀번호 추측): 같은 주소가 한 계정에 비밀번호를 반복 대입하면 짧은 시간에 로그인 실패가 수십 건 몰린다."
+    },
+    {
+      "name": "password-spraying",
+      "technique": "T1110.003",
+      "action": "block",
+      "find": {
+        "sameSourceIp": true,
+        "minDistinctAccounts": 5,
+        "samePasswordAcrossAccounts": true
+      },
+      "basis": "T1110.003(비밀번호 스프레이): 같은 주소가 여러 계정에 같은 비밀번호를 차례로 넣어 계정마다 실패가 적어도 계정 수가 많다."
+    },
+    {
+      "name": "small-failure-cluster",
+      "technique": "T1110",
+      "action": "alert",
+      "find": {
+        "sameSourceIp": true,
+        "minFailures": 3,
+        "maxFailures": 29
+      },
+      "basis": "T1110 탐지(인증 기록 DS0002): 한 계정이나 여러 계정의 인증 실패가 평소보다 많으면 살펴볼 신호지만, 건수가 적으면 오타·잠금 재시도와 구별되지 않는다."
+    },
+    {
+      "name": "failures-then-success",
+      "technique": "T1110",
+      "action": "alert",
+      "find": {
+        "sameSourceIp": true,
+        "minFailures": 2,
+        "successAfter": true
+      },
+      "basis": "T1110 탐지(인증 기록 DS0002): 여러 번 실패한 뒤의 성공은 대입이 맞아떨어진 흔적일 수 있으므로 알림으로 확인한다."
+    }
+  ]
+}

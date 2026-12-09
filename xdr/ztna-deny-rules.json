@@ -1,0 +1,125 @@
+{
+  "schema": "aleph.ztna.deny-rules.v1",
+  "source": "xdr/brute-force/respond.mjs",
+  "note": "판정기 기존 규칙과 별도인 XDR 거부 규칙입니다. 만료 시각이 지나면 적용하지 않습니다. 학습용 문서 대역 주소만 담습니다.",
+  "rules": [
+    {
+      "ruleId": "xdr.brute_force.deny.192_0_2_18",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.18"
+      },
+      "expiresAt": "2026-09-27T05:10:02.000Z",
+      "evidenceAlertIds": [
+        "bf-08"
+      ],
+      "confidence": 0.95,
+      "reason": "password-guessing-burst (T1110.001): 실패 70건"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.192_0_2_30",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.30"
+      },
+      "expiresAt": "2026-09-27T01:20:11.000Z",
+      "evidenceAlertIds": [
+        "bf-04"
+      ],
+      "confidence": 0.97,
+      "reason": "password-guessing-burst (T1110.001): 실패 52건, 계정 1개, 2분"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.198_51_100_20",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.20"
+      },
+      "expiresAt": "2026-09-27T01:14:02.000Z",
+      "evidenceAlertIds": [
+        "bf-03"
+      ],
+      "confidence": 0.92,
+      "reason": "password-guessing-burst (T1110.001): 실패 36건, 3분"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.198_51_100_44",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.44"
+      },
+      "expiresAt": "2026-09-27T03:02:15.000Z",
+      "evidenceAlertIds": [
+        "bf-06"
+      ],
+      "confidence": 0.98,
+      "reason": "password-guessing-burst (T1110.001): 실패 61건, 1분"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.198_51_100_8",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.8"
+      },
+      "expiresAt": "2026-09-27T06:22:18.000Z",
+      "evidenceAlertIds": [
+        "bf-09"
+      ],
+      "confidence": 0.93,
+      "reason": "password-spraying (T1110.003): 실패 15건, 계정 15개"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.203_0_113_10",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.10"
+      },
+      "expiresAt": "2026-09-27T01:12:40.000Z",
+      "evidenceAlertIds": [
+        "bf-01",
+        "bf-02"
+      ],
+      "confidence": 0.96,
+      "reason": "password-guessing-burst (T1110.001): 실패 48건, 2분"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.203_0_113_15",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.15"
+      },
+      "expiresAt": "2026-09-27T03:05:40.000Z",
+      "evidenceAlertIds": [
+        "bf-07"
+      ],
+      "confidence": 0.89,
+      "reason": "password-guessing-burst (T1110.001): 실패 40건"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.203_0_113_21",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.21"
+      },
+      "expiresAt": "2026-09-27T01:21:00.000Z",
+      "evidenceAlertIds": [
+        "bf-05"
+      ],
+      "confidence": 0.92,
+      "reason": "password-spraying (T1110.003): 실패 20건, 계정 20개"
+    },
+    {
+      "ruleId": "xdr.brute_force.deny.203_0_113_40",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.40"
+      },
+      "expiresAt": "2026-09-27T07:40:01.000Z",
+      "evidenceAlertIds": [
+        "bf-10"
+      ],
+      "confidence": 0.96,
+      "reason": "password-guessing-burst (T1110.001): 실패 90건"
+    }
+  ]
+}

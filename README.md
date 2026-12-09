@@ -22,6 +22,14 @@
 - `npm run bundle`의 자기 점검이 공개 키로 `originalApiUrl`을 직접 조회·수정(없는 id 대상)하는 요청을 실제로 보내 거부되는지 기록합니다. 화면 코드에 공개 키가 없으므로, 실행 전에 PowerShell에서 `$env:SUPABASE_PUBLISHABLE_KEY="sb_publishable_…"`로 공개 키를 넣어 둡니다(넣지 않으면 이 두 점검은 미실행으로 기록).
 - `view-source:`로 첫 화면을 열어 `sb_publishable`, `sb_secret`, `supabase`를 검색하면 모두 0건이어야 합니다.
 
+### 보너스 xdr-01 「무차별 로그인 공격을 잡아 냅니다」
+
+- `xdr/brute-force/read-alerts.mjs`(확인용): 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑아 보여 줍니다. 비밀값처럼 보이는 값은 가리고, 원본 경보는 고치지 않습니다. `node xdr/brute-force/read-alerts.mjs`
+- `xdr/brute-force/patterns.json`: MITRE ATT&CK T1110 근거 패턴 4개(비밀번호 추측 연속 실패 T1110.001, 비밀번호 스프레이 T1110.003 → 차단 / 적은 실패 묶음, 실패 뒤 성공 → 알림).
+- `xdr/brute-force/decide.mjs`: 위 패턴을 파일 맨 위 상수로 옮겨 적고 `decide(alert)`만 내보냅니다. 다른 파일·패키지를 불러오지 않고 파일 입출력·네트워크 없이 계산합니다. 확신도 0.85 이상 `block`, 0.5 이상 `alert`, 그 아래 `record`.
+- `xdr/brute-force/respond.mjs`: `block` 판단만 판정기용 거부 규칙(`xdr/ztna-deny-rules.json`, 출발 주소 기준, 근거 경보 시각 + 60분 만료, 근거 경보 번호 포함)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 한 줄씩 쌓습니다. 정상(`record`)·실패 뒤 성공 주소는 규칙에 넣지 않습니다. `src/decider.mjs`의 기존 규칙은 고치지 않았습니다(현재 판정기 요청 계약에는 출발 주소가 없어, 계약이 생기면 `isDeniedByXdr()`로 연결).
+- 결과(`npm run xdr:run -- brute-force`): block 10 · alert 9 · record 9, 정상 이벤트 차단 0건. `node xdr/brute-force/respond.mjs`로 다시 흘려 보면 명확한 공격 10건만 막히고 18건은 통과합니다.
+
 ---
 
 ## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」
