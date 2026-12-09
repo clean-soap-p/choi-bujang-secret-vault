@@ -1,0 +1,42 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "web-injection",
+  "source": "MITRE ATT&CK T1190 Exploit Public-Facing Application (https://attack.mitre.org/techniques/T1190/)",
+  "patterns": [
+    {
+      "name": "sql-injection-repeat",
+      "technique": "T1190",
+      "action": "block",
+      "find": { "sameSourceIp": true, "marker": "요청 인자 안의 SQL 구문(따옴표 뒤 OR·UNION SELECT·구문 이어 붙이기)", "minRepeats": 5 },
+      "basis": "T1190: 공격자는 외부에 공개된 웹 앱의 입력 칸·주소 인자에 SQL 구문을 넣어 데이터베이스를 조작하며(예: MOVEit CVE-2023-34362), 같은 주소의 반복은 자동화된 주입 시도다."
+    },
+    {
+      "name": "script-injection-repeat",
+      "technique": "T1190",
+      "action": "block",
+      "find": { "sameSourceIp": true, "marker": "요청 인자 안의 스크립트 태그·스크립트 삽입 표식", "minRepeats": 5 },
+      "basis": "T1190: 공개 웹 앱의 입력을 이용해 스크립트를 심는 시도는 앱의 입력 처리 약점을 노리는 악용 형태이며, 같은 주소의 반복은 의도된 공격이다."
+    },
+    {
+      "name": "path-traversal-repeat",
+      "technique": "T1190",
+      "action": "block",
+      "find": { "sameSourceIp": true, "marker": "경로 인자 안의 ../ 거슬러 올라가기 반복", "minRepeats": 5 },
+      "basis": "T1190: 공개 웹 앱의 파일 경로 인자에 ../ 를 반복해 허용 폴더 밖 파일을 읽으려는 것은 앱 약점 악용 형태다."
+    },
+    {
+      "name": "command-separator-repeat",
+      "technique": "T1190",
+      "action": "block",
+      "find": { "sameSourceIp": true, "marker": "요청 인자 안의 명령 구분자(; | && 등) 뒤 명령", "minRepeats": 5 },
+      "basis": "T1190: 공개 웹 앱의 입력에 명령 구분자를 넣어 서버 명령 실행을 노리는 것은 외부 공개 앱 악용 형태다."
+    },
+    {
+      "name": "single-injection-like-marker",
+      "technique": "T1190",
+      "action": "alert",
+      "find": { "maxRepeats": 4, "marker": "주입처럼 보이는 표기·단어(따옴표, select, script, up, 구분 문자)가 반복 없이 나타남" },
+      "basis": "T1190 탐지(앱 로그 DS0015): 입력 안의 주입 비슷한 표기는 살펴볼 신호지만, 한 번뿐이면 수업명·검색어 같은 정상 입력과 구별되지 않는다."
+    }
+  ]
+}

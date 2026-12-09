@@ -15,6 +15,7 @@ const BLOCK_TTL_MINUTES = 60;
 const MIN_BLOCK_CONFIDENCE = 0.85;
 const RULES_SCHEMA = 'aleph.ztna.deny-rules.v1';
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/u;
+const RULE_PREFIX = 'xdr.brute_force.';
 
 const here = path => new URL(path, import.meta.url);
 const plusMinutes = (iso, minutes) => new Date(Date.parse(iso) + minutes * 60000).toISOString();
@@ -44,7 +45,7 @@ export async function respond({
     const at = Number.isFinite(Date.parse(alert.timestamp)) ? alert.timestamp : null;
     if (!at) continue;
     const rule = byIp.get(ip) ?? {
-      ruleId: `xdr.brute_force.deny.${ip.replaceAll('.', '_')}`,
+      ruleId: `${RULE_PREFIX}deny.${ip.replaceAll('.', '_')}`,
       effect: 'deny',
       match: { srcip: ip },
       expiresAt: plusMinutes(at, BLOCK_TTL_MINUTES),
@@ -58,11 +59,17 @@ export async function respond({
     byIp.set(ip, rule);
   }
   const rules = [...byIp.values()].sort((a, b) => a.ruleId.localeCompare(b.ruleId));
+  // 같은 파일을 다른 XDR 모듈도 쓰므로, 이 모듈(xdr.brute_force.*) 규칙만 바꾸고 나머지는 그대로 둡니다.
+  let others = [];
+  try {
+    const current = JSON.parse(await readFile(rulesPath, 'utf8'));
+    if (Array.isArray(current?.rules)) others = current.rules.filter(rule => !String(rule?.ruleId).startsWith(RULE_PREFIX));
+  } catch { others = []; }
   await writeFile(rulesPath, `${JSON.stringify({
     schema: RULES_SCHEMA,
-    source: 'xdr/brute-force/respond.mjs',
+    source: 'xdr/<moduleKey>/respond.mjs',
     note: '판정기 기존 규칙과 별도인 XDR 거부 규칙입니다. 만료 시각이 지나면 적용하지 않습니다. 학습용 문서 대역 주소만 담습니다.',
-    rules,
+    rules: [...others, ...rules].sort((a, b) => a.ruleId.localeCompare(b.ruleId)),
   }, null, 2)}\n`, 'utf8');
 
   // 2) 알림 로그: block·alert 만 한 줄씩. 이미 적힌 경보 번호는 다시 쓰지 않습니다.
@@ -83,7 +90,7 @@ export async function respond({
 // 판정기 쪽에서 쓰는 확인 함수: 주소와 시각이 유효한 XDR 거부 규칙에 걸리는지.
 export function isDeniedByXdr(rules, srcip, atIso) {
   const at = Date.parse(atIso);
-  return rules.find(rule => rule.effect === 'deny' && rule.match?.srcip === srcip
+  return rules.find(rule => rule.effect === 'deny' && String(rule.ruleId).startsWith(RULE_PREFIX) && rule.match?.srcip === srcip
     && Number.isFinite(at) && at < Date.parse(rule.expiresAt)) ?? null;
 }
 

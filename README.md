@@ -30,6 +30,14 @@
 - `xdr/brute-force/respond.mjs`: `block` 판단만 판정기용 거부 규칙(`xdr/ztna-deny-rules.json`, 출발 주소 기준, 근거 경보 시각 + 60분 만료, 근거 경보 번호 포함)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 한 줄씩 쌓습니다. 정상(`record`)·실패 뒤 성공 주소는 규칙에 넣지 않습니다. `src/decider.mjs`의 기존 규칙은 고치지 않았습니다(현재 판정기 요청 계약에는 출발 주소가 없어, 계약이 생기면 `isDeniedByXdr()`로 연결).
 - 결과(`npm run xdr:run -- brute-force`): block 10 · alert 9 · record 9, 정상 이벤트 차단 0건. `node xdr/brute-force/respond.mjs`로 다시 흘려 보면 명확한 공격 10건만 막히고 18건은 통과합니다.
 
+### 보너스 xdr-02 「웹 주입 공격을 잡아 냅니다」
+
+- `xdr/web-injection/read-alerts.mjs`(확인용): 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑습니다(요청 주소·인자는 출력하지 않음, 비밀값처럼 보이는 값은 가림).
+- `xdr/web-injection/patterns.json`: MITRE ATT&CK T1190 근거 패턴 5개(SQL 구문 반복, 스크립트 삽입 반복, 경로 거슬러 올라가기 반복, 명령 구분자 반복 → 차단 / 반복 없는 주입 비슷한 표기 → 알림).
+- `xdr/web-injection/decide.mjs`: 패턴 상수 + `decide(alert)`. 다른 파일·패키지를 불러오지 않고 파일 입출력·네트워크 없이 계산하며, 요청 문자열은 검사만 하고 실행·출력하지 않습니다. 같은 주소에서 5회 이상 반복된 명확한 주입 표식만 `block`.
+- `xdr/web-injection/respond.mjs`: `block`만 `xdr/ztna-deny-rules.json`에 `xdr.web_injection.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다. 정상 요청·로그인 계정이 붙은 요청의 주소는 막지 않습니다. 두 모듈은 거부 규칙 파일에서 자기 접두어 규칙만 바꿉니다(xdr-01 `respond.mjs`도 같은 방식으로 맞춤, 판단 결과는 변화 없음).
+- 결과(`npm run xdr:run -- web-injection`): block 8 · alert 9 · record 9, 정상 이벤트 차단 0건. `node xdr/web-injection/respond.mjs`로 다시 흘려 보면 명확한 공격 8건만 막히고 18건은 통과합니다.
+
 ---
 
 ## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」

@@ -1,6 +1,6 @@
 {
   "schema": "aleph.ztna.deny-rules.v1",
-  "source": "xdr/brute-force/respond.mjs",
+  "source": "xdr/<moduleKey>/respond.mjs",
   "note": "판정기 기존 규칙과 별도인 XDR 거부 규칙입니다. 만료 시각이 지나면 적용하지 않습니다. 학습용 문서 대역 주소만 담습니다.",
   "rules": [
     {
@@ -120,6 +120,98 @@
       ],
       "confidence": 0.96,
       "reason": "password-guessing-burst (T1110.001): 실패 90건"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.192_0_2_15",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.15"
+      },
+      "expiresAt": "2026-09-27T02:02:11.000Z",
+      "evidenceAlertIds": [
+        "wi-04"
+      ],
+      "confidence": 0.95,
+      "reason": "sql-injection-repeat (T1190): 같은 주소 반복 20회"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.192_0_2_21",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.21"
+      },
+      "expiresAt": "2026-09-27T05:04:19.000Z",
+      "evidenceAlertIds": [
+        "wi-07"
+      ],
+      "confidence": 0.93,
+      "reason": "path-traversal-repeat (T1190): 같은 주소 반복 14회"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.198_51_100_15",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.15"
+      },
+      "expiresAt": "2026-09-27T01:16:04.000Z",
+      "evidenceAlertIds": [
+        "wi-03"
+      ],
+      "confidence": 0.88,
+      "reason": "path-traversal-repeat (T1190): 같은 주소 반복 8회"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.198_51_100_18",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.18"
+      },
+      "expiresAt": "2026-09-27T03:07:08.000Z",
+      "evidenceAlertIds": [
+        "wi-06"
+      ],
+      "confidence": 0.89,
+      "reason": "command-separator-repeat (T1190): 같은 주소 반복 11회"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.203_0_113_10",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.10"
+      },
+      "expiresAt": "2026-09-27T01:13:20.000Z",
+      "evidenceAlertIds": [
+        "wi-01",
+        "wi-02"
+      ],
+      "confidence": 0.92,
+      "reason": "sql-injection-repeat (T1190): 같은 주소 반복 12회"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.203_0_113_18",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.18"
+      },
+      "expiresAt": "2026-09-27T02:18:33.000Z",
+      "evidenceAlertIds": [
+        "wi-05"
+      ],
+      "confidence": 0.93,
+      "reason": "sql-injection-repeat (T1190): 같은 주소 반복 15회, 여러 종류 섞임"
+    },
+    {
+      "ruleId": "xdr.web_injection.deny.203_0_113_22",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.22"
+      },
+      "expiresAt": "2026-09-27T06:26:02.000Z",
+      "evidenceAlertIds": [
+        "wi-08"
+      ],
+      "confidence": 0.89,
+      "reason": "sql-injection-repeat (T1190): 같은 주소 반복 10회"
     }
   ]
 }
