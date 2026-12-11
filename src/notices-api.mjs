@@ -11,6 +11,11 @@ const BODY_MAX = 4000;
 const READ_ONLY = ['GET'];
 const toNotice = row => ({ id: row.id, title: row.title, body: row.body });
 
+function rawQueryId(request) {
+  const raw = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
+  return typeof raw === 'string' ? raw : '';
+}
+
 function readId(request) {
   const raw = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
   return typeof raw === 'string' && UUID.test(raw) ? raw.toLowerCase() : null;
@@ -25,7 +30,7 @@ async function isInstructor(db, userId) {
 
 // GET /api/notices : 반 공지 목록(읽기 전용)
 export async function handleNoticeCollection(request, response, deps) {
-  const ctx = await authenticate(request, response, deps);
+  const ctx = await authenticate(request, response, deps, { path: '/api/notices' });
   if (!ctx) return;
   if (!READ_ONLY.includes(request.method)) {
     response.setHeader('Allow', 'GET');
@@ -40,7 +45,7 @@ export async function handleNoticeCollection(request, response, deps) {
 
 // GET /api/notices/:id : 반 공지 한 건(읽기 전용)
 export async function handleNoticeItem(request, response, deps) {
-  const ctx = await authenticate(request, response, deps);
+  const ctx = await authenticate(request, response, deps, { path: `/api/notices/${rawQueryId(request)}` });
   if (!ctx) return;
   if (!READ_ONLY.includes(request.method)) {
     response.setHeader('Allow', 'GET');
@@ -56,8 +61,8 @@ export async function handleNoticeItem(request, response, deps) {
   send(response, 200, toNotice(data));
 }
 
-async function requireInstructor(request, response, deps) {
-  const ctx = await authenticate(request, response, deps);
+async function requireInstructor(request, response, deps, path) {
+  const ctx = await authenticate(request, response, deps, { path });
   if (!ctx) return null;
   let allowed = false;
   try {
@@ -108,7 +113,7 @@ export async function handleAdminNoticeCollection(request, response, deps) {
     send(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }
-  const ctx = await requireInstructor(request, response, deps);
+  const ctx = await requireInstructor(request, response, deps, '/api/admin/notices');
   if (!ctx) return;
   const changes = readNoticeInput(request, response, { requireTitle: true });
   if (!changes) return;
@@ -126,7 +131,7 @@ export async function handleAdminNoticeItem(request, response, deps) {
     send(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }
-  const ctx = await requireInstructor(request, response, deps);
+  const ctx = await requireInstructor(request, response, deps, `/api/admin/notices/${rawQueryId(request)}`);
   if (!ctx) return;
   const id = readId(request);
   if (!id) return deny(response, 404, 'NOTICE_NOT_FOUND', 'notice_missing');

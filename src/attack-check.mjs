@@ -10,6 +10,7 @@ export async function runAttackChecks(config) {
   if (config.step === 8) return runStep8Checks(config);
   if (config.step === 9) return runStep9Checks(config);
   if (config.step === 10) return runStep10Checks(config);
+  if (config.step === 11) return runStep11Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -504,5 +505,63 @@ async function runStep10Checks(config) {
   results.push({ attackId: 'recheck_detect_121', expected: '10분 안 121건은 propose_revocation', observed: `로컬 탐지기 → ${detect(reads(121)).action}` });
   results.push({ attackId: 'live_restore_b_note', expected: 'B 메모 변조·삭제 뒤 복구 경로로 ID·소유자·내용 해시가 사본과 같게 복구',
     observed: '미실행: B 계정 비밀번호가 필요해 자동 점검하지 않음. README 순서대로 브라우저·SQL로 직접 확인' });
+  return results;
+}
+
+// 11단계 자기 점검(20개 이내): 배포 핵심 거부 + 설치형 웹앱 파일 + 화면 코드 정적 검사
+// + 기기 서명 규칙 로컬 검증(정상·경로 변경·본문 변경) + 로그인 없는 기기 등록 거부. 실제 기기 승인은 브라우저·SQL로 직접 확인.
+async function runStep11Checks(config) {
+  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud'); // 7개
+  const key = await publishableKey();
+  const original = new URL(config.originalApiUrl);
+  const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
+  results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
+    observed: key ? `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key)}`
+      : '미실행: 공개 키를 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
+  const app = deployedApp(config);
+
+  let observed;
+  try {
+    const response = await anonymousGet(app, '/manifest.webmanifest');
+    let detail = '';
+    try { const m = await response.json(); detail = `, name ${m?.name ? '있음' : '없음'}, display ${m?.display ?? '없음'}, start_url ${m?.start_url ?? '없음'}`; } catch { detail = ', JSON 아님'; }
+    observed = `/manifest.webmanifest HTTP ${response.status}${detail}`;
+  } catch (error) { observed = failedRequest(error); }
+  results.push({ attackId: 'webapp_manifest', expected: '설치형 웹앱 설정(manifest)이 열리고 이름·standalone·시작 주소가 있음', observed });
+  try {
+    const [offline, worker] = await Promise.all([anonymousGet(app, '/offline.html'), anonymousGet(app, '/sw.js')]);
+    observed = `/offline.html HTTP ${offline.status}, /sw.js HTTP ${worker.status}`;
+  } catch (error) { observed = failedRequest(error); }
+  results.push({ attackId: 'webapp_offline_notice', expected: '오프라인 안내 페이지와 서비스 워커가 열림', observed });
+
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const storageUse = /\b(?:localStorage|sessionStorage|indexedDB)\b|document\.cookie/u.test(page);
+  results.push({ attackId: 'page_no_browser_storage', expected: '화면 코드가 토큰·기기 키를 브라우저 저장소에 넣지 않고, manifest 를 연결함',
+    observed: `브라우저 저장소 사용 ${storageUse ? '있음' : '없음'} · manifest 연결 ${page.includes('rel="manifest"') ? '있음' : '없음'} · 내보낼 수 없는 키 ${/generateKey\([^)]*false/u.test(page) ? '사용' : '확인 안 됨'}` });
+
+  try {
+    const { webcrypto, createHash } = await import('node:crypto');
+    const { signingText, checkSignature, canonicalJson } = await import('./device-auth.mjs');
+    const subtle = webcrypto.subtle;
+    const pair = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+    const full = await subtle.exportKey('jwk', pair.publicKey);
+    const jwk = { crv: full.crv, kty: full.kty, x: full.x, y: full.y };
+    const h = text => createHash('sha256').update(text, 'utf8').digest('hex');
+    const base = { method: 'PUT', path: '/api/notes/demo', query: '', bodySha256: h(canonicalJson({ title: 't', body: 'b' })),
+      timestamp: String(Math.floor(Date.now() / 1000)), nonce: 'attackcheck_nonce_01', tokenSha256: h('token') };
+    const signature = Buffer.from(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new TextEncoder().encode(signingText(base)))).toString('base64url');
+    const verdict = changes => (checkSignature(jwk, signingText({ ...base, ...changes }), signature) ? '통과' : '거부');
+    results.push({ attackId: 'device_signature_valid', expected: '서명한 그대로의 요청은 통과', observed: `로컬 서명 검증 → ${verdict({})}` });
+    results.push({ attackId: 'device_signature_path_changed', expected: '서명 뒤 경로를 바꾸면 거부', observed: `로컬 서명 검증 → ${verdict({ path: '/api/notes/other' })}` });
+    results.push({ attackId: 'device_signature_body_changed', expected: '서명 뒤 수정 본문을 바꾸면 거부',
+      observed: `로컬 서명 검증 → ${verdict({ bodySha256: h(canonicalJson({ title: 't', body: 'changed' })) })}` });
+  } catch (error) {
+    results.push({ attackId: 'device_signature_local', expected: '기기 서명 규칙 로컬 검증', observed: `오류: ${String(error?.name ?? 'Error')}` });
+  }
+  results.push({ attackId: 'device_register_without_token', expected: '로그인 없이 기기 등록 요청은 401 JSON 거부',
+    observed: `POST /api/devices → ${await rejectionResult(app, '/api/devices', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publicKey: {} }) })}` });
+  results.push({ attackId: 'live_device_approval', expected: '승인 전 자료 없음, 서버가 승인한 기기에서 기존 화면 정상',
+    observed: '미실행: 실습 계정 비밀번호와 SQL 승인 조치가 필요해 자동 점검하지 않음. README 순서대로 브라우저에서 직접 확인' });
   return results;
 }

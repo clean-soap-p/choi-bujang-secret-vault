@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from './verify-login.mjs';
 import { saveFirstBackup } from './note-backup.mjs';
+import { verifyDeviceRequest } from './device-auth.mjs';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TITLE_MAX = 200;
@@ -64,12 +65,13 @@ export function validText(value, max, { allowEmpty }) {
   return typeof value === 'string' && value.length <= max && (allowEmpty || value.trim().length > 0);
 }
 
-// 모든 요청의 공통 입구: 헤더 설정 → 서버 설정 확인 → 로그인 토큰 검사.
-export async function authenticate(request, response, deps) {
+// 모든 요청의 공통 입구: 헤더 설정 → 서버 설정 확인 → 로그인 토큰 검사 → (11단계) 승인된 기기 서명 검사.
+// path 는 서명 대상 경로(화면이 부른 경로)입니다. 넘기지 않으면 기기 검사를 못 하므로 거부합니다(기본 거부).
+export async function authenticate(request, response, deps, { path, requireApprovedDevice = true } = {}) {
   response.setHeader('Cache-Control', 'no-store');
   let resolved;
   try {
-    resolved = deps ?? defaultDeps();
+    resolved = deps?.verify && deps?.db ? deps : { ...defaultDeps(), ...(deps ?? {}) };
   } catch {
     console.error('notes api: 서버 설정(환경변수 또는 aleph.config.json)을 확인하세요.');
     send(response, 500, { error: 'NOTES_API_NOT_CONFIGURED' });
@@ -86,7 +88,19 @@ export async function authenticate(request, response, deps) {
     deny(response, 401, 'LOGIN_REQUIRED', 'login_required', { message: '로그인이 필요합니다. 유효한 로그인 토큰을 보내 주세요.' });
     return null;
   }
-  return { user, db: resolved.db };
+  if (typeof path !== 'string' || !path.startsWith('/api/')) {
+    deny(response, 403, 'DEVICE_CHECK_UNAVAILABLE', 'device_path_missing');
+    return null;
+  }
+  const device = resolved.deviceCheck
+    ? await resolved.deviceCheck(request, { user, path, requireApproved: requireApprovedDevice })
+    : await verifyDeviceRequest(request, { user, db: resolved.db, path, requireApproved: requireApprovedDevice });
+  if (!device?.ok) {
+    deny(response, device?.status ?? 403, device?.error ?? 'DEVICE_NOT_APPROVED', device?.reason ?? 'device_not_approved',
+      { message: '승인된 기기의 서명이 있어야 자료를 볼 수 있습니다.' });
+    return null;
+  }
+  return { user, db: resolved.db, device };
 }
 
 export function dbFailed(response, error) {
@@ -101,7 +115,7 @@ export async function handleCollection(request, response, deps) {
     send(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }
-  const ctx = await authenticate(request, response, deps);
+  const ctx = await authenticate(request, response, deps, { path: '/api/notes' });
   if (!ctx) return;
   const { user, db } = ctx;
 
@@ -156,11 +170,11 @@ export async function handleItem(request, response, deps) {
     send(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }
-  const ctx = await authenticate(request, response, deps);
+  const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
+  const ctx = await authenticate(request, response, deps, { path: `/api/notes/${typeof rawId === 'string' ? rawId : ''}` });
   if (!ctx) return;
   const { user, db } = ctx;
 
-  const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
   if (typeof rawId !== 'string' || !UUID.test(rawId)) {
     deny(response, 404, 'NOTE_NOT_FOUND', 'not_owner_or_missing');
     return;

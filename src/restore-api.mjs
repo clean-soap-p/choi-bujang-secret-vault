@@ -22,11 +22,11 @@ export async function handleRestoreNote(request, response, deps) {
     send(response, 405, { error: 'METHOD_NOT_ALLOWED' });
     return;
   }
-  const ctx = await authenticate(request, response, deps);
+  const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
+  const ctx = await authenticate(request, response, deps, { path: `/api/restore/notes/${typeof rawId === 'string' ? rawId : ''}` });
   if (!ctx) return;
   const { user, db } = ctx;
 
-  const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
   if (typeof rawId !== 'string' || !UUID.test(rawId)) return deny(response, 404, 'BACKUP_NOT_FOUND', 'backup_missing');
   const id = rawId.toLowerCase();
   markResource(response, `note:${id}`);
