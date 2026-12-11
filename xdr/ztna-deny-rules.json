@@ -306,6 +306,119 @@
       "reason": "unsigned-new-service (T1543): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
     },
     {
+      "ruleId": "xdr.privilege.revoke.user01.203_0_113_11",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user01",
+        "srcip": "203.0.113.11"
+      },
+      "expiresAt": "2026-09-27T01:15:40.000Z",
+      "evidenceAlertIds": [
+        "pv-01",
+        "pv-02"
+      ],
+      "confidence": 0.89,
+      "reason": "admin-group-add-unusual (T1078): 관리자 그룹 추가 + 처음 보는 주소, 수준 12"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user02.198_51_100_11",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user02",
+        "srcip": "198.51.100.11"
+      },
+      "expiresAt": "2026-09-27T02:03:12.000Z",
+      "evidenceAlertIds": [
+        "pv-03"
+      ],
+      "confidence": 0.92,
+      "reason": "new-admin-command (T1068): 관리자 명령 실행 + 시간 밖 + 처음 보는 주소, 수준 11"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user03.192_0_2_11",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user03",
+        "srcip": "192.0.2.11"
+      },
+      "expiresAt": "2026-09-27T02:19:08.000Z",
+      "evidenceAlertIds": [
+        "pv-04"
+      ],
+      "confidence": 0.89,
+      "reason": "admin-group-add-unusual (T1078): 관리자 그룹 추가 + 관리자 명령 실행, 수준 12"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user04.203_0_113_17",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user04",
+        "srcip": "203.0.113.17"
+      },
+      "expiresAt": "2026-09-27T03:06:21.000Z",
+      "evidenceAlertIds": [
+        "pv-05"
+      ],
+      "confidence": 0.87,
+      "reason": "admin-group-add-unusual (T1078): 관리자 그룹 추가 + 반복·여러 계정, 수준 10"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user05.198_51_100_17",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user05",
+        "srcip": "198.51.100.17"
+      },
+      "expiresAt": "2026-09-27T05:08:02.000Z",
+      "evidenceAlertIds": [
+        "pv-06"
+      ],
+      "confidence": 0.89,
+      "reason": "session-elevated-or-impersonated (T1068): 처음 보는 주소 + 세션 관리자 전환, 수준 12"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user06.192_0_2_17",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user06",
+        "srcip": "192.0.2.17"
+      },
+      "expiresAt": "2026-09-27T06:16:29.000Z",
+      "evidenceAlertIds": [
+        "pv-07"
+      ],
+      "confidence": 0.92,
+      "reason": "admin-group-add-unusual (T1078): 관리자 그룹 추가 + 관리자 명령 실행 + 시간 밖, 수준 11"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user07.203_0_113_27",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user07",
+        "srcip": "203.0.113.27"
+      },
+      "expiresAt": "2026-09-27T07:02:18.000Z",
+      "evidenceAlertIds": [
+        "pv-08"
+      ],
+      "confidence": 0.89,
+      "reason": "session-elevated-or-impersonated (T1068): 관리자 명령 실행 + 다른 계정 권한 사용, 수준 12"
+    },
+    {
+      "ruleId": "xdr.privilege.revoke.user08.198_51_100_27",
+      "effect": "deny",
+      "match": {
+        "srcuser": "user08",
+        "srcip": "198.51.100.27"
+      },
+      "expiresAt": "2026-09-27T07:33:07.000Z",
+      "evidenceAlertIds": [
+        "pv-09"
+      ],
+      "confidence": 0.87,
+      "reason": "admin-group-add-unusual (T1078): 관리자 그룹 추가 + 반복·여러 계정, 수준 10"
+    },
+    {
       "ruleId": "xdr.web_injection.deny.192_0_2_15",
       "effect": "deny",
       "match": {

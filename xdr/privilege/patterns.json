@@ -1,0 +1,35 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "privilege",
+  "source": "MITRE ATT&CK T1078 Valid Accounts (https://attack.mitre.org/techniques/T1078/) · T1068 Exploitation for Privilege Escalation (https://attack.mitre.org/techniques/T1068/) · T1098.007 Account Manipulation: Additional Local or Domain Groups (https://attack.mitre.org/techniques/T1098/007/)",
+  "patterns": [
+    {
+      "name": "admin-group-add-unusual",
+      "technique": "T1078",
+      "action": "block",
+      "find": { "signals": "관리자 그룹 추가 + (원격·처음 보는 주소 | 업무·수업 시간 밖 | 곧바로 관리자 명령 | 같은 주소에서 여러 계정·빠졌다 다시 들어옴) 중 하나 이상" },
+      "basis": "T1078·T1098.007: 공격자는 손에 넣은 평범한 계정을 관리자 그룹에 넣어 정상 계정처럼 높은 권한을 쓰며, 낯선 곳·시각의 그룹 추가나 반복 추가는 정상 관리와 구별되는 형태다."
+    },
+    {
+      "name": "new-admin-command",
+      "technique": "T1068",
+      "action": "block",
+      "find": { "signals": "관리자 명령 실행 + (방금 관리자가 된 계정 | 처음 보는 주소 | 업무·수업 시간 밖) 중 하나 이상" },
+      "basis": "T1068: 권한 상승 뒤 처음 보는 관리자 명령을 낯선 곳·시각에 실행하는 것은 얻은 권한을 바로 악용하는 형태다."
+    },
+    {
+      "name": "session-elevated-or-impersonated",
+      "technique": "T1068",
+      "action": "block",
+      "find": { "signals": "세션이 관리자 권한으로 바뀜 | 다른 계정의 권한으로 관리자 명령 실행 + 처음 보는 주소·관리자 명령 중 하나 이상" },
+      "basis": "T1068·T1078: 세션 권한이 갑자기 관리자로 바뀌거나 남의 권한으로 명령을 실행하는 것은 권한 가로채기의 직접 흔적이다."
+    },
+    {
+      "name": "privilege-change-unconfirmed",
+      "technique": "T1068/T1078",
+      "action": "alert",
+      "find": { "signals": "권한 상승 창 취소·관리자 아닌 그룹 추가·평소 주소의 명령 1회·명령 실패·이어진 명령 없음처럼 흔적이 하나뿐이거나 정상일 수 있음" },
+      "basis": "T1078·T1068 탐지(DS0002 계정 변경, DS0017 명령 실행): 권한 변경·관리자 명령 자체는 정상 수업·관리에서도 생기므로 흔적이 하나뿐이면 막지 않고 알림으로만 남긴다."
+    }
+  ]
+}

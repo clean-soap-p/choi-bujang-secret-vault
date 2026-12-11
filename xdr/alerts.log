@@ -66,3 +66,20 @@
 2026-09-27T13:19:27+09:00	alert	persistence:ps-14	203.0.113.49	user06	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 6
 2026-09-27T14:08:14+09:00	alert	persistence:ps-15	192.0.2.53	user07	0.60	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 7
 2026-09-27T15:16:42+09:00	alert	persistence:ps-16	198.51.100.53	svc-lab	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 5
+2026-09-27T09:15:06+09:00	block	privilege:pv-01	203.0.113.11	user01	0.89	admin-group-add-unusual (T1078): 관리자 그룹 추가 + 처음 보는 주소, 수준 12
+2026-09-27T09:15:40+09:00	block	privilege:pv-02	203.0.113.11	user01	0.89	new-admin-command (T1068): 방금 관리자가 된 계정 + 관리자 명령 실행, 수준 12
+2026-09-27T10:03:12+09:00	block	privilege:pv-03	198.51.100.11	user02	0.92	new-admin-command (T1068): 관리자 명령 실행 + 시간 밖 + 처음 보는 주소, 수준 11
+2026-09-27T10:19:08+09:00	block	privilege:pv-04	192.0.2.11	user03	0.89	admin-group-add-unusual (T1078): 관리자 그룹 추가 + 관리자 명령 실행, 수준 12
+2026-09-27T11:06:21+09:00	block	privilege:pv-05	203.0.113.17	user04	0.87	admin-group-add-unusual (T1078): 관리자 그룹 추가 + 반복·여러 계정, 수준 10
+2026-09-27T13:08:02+09:00	block	privilege:pv-06	198.51.100.17	user05	0.89	session-elevated-or-impersonated (T1068): 처음 보는 주소 + 세션 관리자 전환, 수준 12
+2026-09-27T14:16:29+09:00	block	privilege:pv-07	192.0.2.17	user06	0.92	admin-group-add-unusual (T1078): 관리자 그룹 추가 + 관리자 명령 실행 + 시간 밖, 수준 11
+2026-09-27T15:02:18+09:00	block	privilege:pv-08	203.0.113.27	user07	0.89	session-elevated-or-impersonated (T1068): 관리자 명령 실행 + 다른 계정 권한 사용, 수준 12
+2026-09-27T15:33:07+09:00	block	privilege:pv-09	198.51.100.27	user08	0.87	admin-group-add-unusual (T1078): 관리자 그룹 추가 + 반복·여러 계정, 수준 10
+2026-09-27T09:26:14+09:00	alert	privilege:pv-10	192.0.2.54	user01	0.55	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 설명상 상승·변경 없음, 수준 6
+2026-09-27T10:14:33+09:00	alert	privilege:pv-11	198.51.100.54	user02	0.60	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 수준 7
+2026-09-27T10:47:09+09:00	alert	privilege:pv-12	203.0.113.54	user03	0.60	privilege-change-unconfirmed (T1068/T1078): 관리자 명령 실행, 수준 5
+2026-09-27T11:21:16+09:00	alert	privilege:pv-13	192.0.2.55	user04	0.55	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 설명상 상승·변경 없음, 수준 6
+2026-09-27T12:06:48+09:00	alert	privilege:pv-14	198.51.100.55	user05	0.60	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 설명상 상승·변경 없음, 수준 8
+2026-09-27T13:17:05+09:00	alert	privilege:pv-15	203.0.113.55	user06	0.55	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 수준 6
+2026-09-27T14:07:22+09:00	alert	privilege:pv-16	192.0.2.56	user07	0.60	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 수준 7
+2026-09-27T15:19:41+09:00	alert	privilege:pv-17	198.51.100.56	user08	0.55	privilege-change-unconfirmed (T1068/T1078): 권한 변경 흔적 미확인, 설명상 상승·변경 없음, 수준 5
