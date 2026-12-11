@@ -50,3 +50,19 @@
 2026-09-27T12:09:04+09:00	alert	known-cve:kc-14	203.0.113.46	-	0.65	cve-mention-without-lookup (CVE-2021-44228, T1190): 완전한 원격 조회 구문 없음, 비슷한 표기만, 수준 7
 2026-09-27T13:22:13+09:00	alert	known-cve:kc-15	192.0.2.47	-	0.60	cve-mention-without-lookup (CVE-2021-44228, T1190): 완전한 원격 조회 구문 없음, 비슷한 표기만, 수준 6
 2026-09-27T14:11:36+09:00	alert	known-cve:kc-16	198.51.100.47	-	0.68	cve-mention-without-lookup (CVE-2021-44228, T1190): 완전한 원격 조회 구문 없음, 비슷한 표기만, 2회, 수준 8
+2026-09-27T09:18:04+09:00	block	persistence:ps-01	203.0.113.12	user01	0.92	unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12
+2026-09-27T09:19:12+09:00	block	persistence:ps-02	203.0.113.12	user01	0.89	unfamiliar-scheduled-task (T1053): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12
+2026-09-27T10:06:28+09:00	block	persistence:ps-03	198.51.100.12	user02	0.89	startup-folder-unknown-program (T1543): 시작 폴더 실행 파일 + 평소 목록에 없음, 수준 11
+2026-09-27T10:22:03+09:00	block	persistence:ps-04	192.0.2.12	user03	0.89	unsigned-new-service (T1543): 서명 없음 + 3건 반복, 수준 12
+2026-09-27T11:09:17+09:00	block	persistence:ps-05	203.0.113.19	user04	0.87	unfamiliar-scheduled-task (T1053): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 10
+2026-09-27T13:07:45+09:00	block	persistence:ps-06	198.51.100.19	user05	0.89	unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일, 수준 12
+2026-09-27T14:14:08+09:00	block	persistence:ps-07	192.0.2.19	user06	0.89	startup-folder-unknown-program (T1543): 임시 폴더 실행 파일 + 여러 지속 방법이 같은 임시 파일, 수준 11
+2026-09-27T15:28:31+09:00	block	persistence:ps-08	203.0.113.33	user07	0.89	unsigned-new-service (T1543): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12
+2026-09-27T09:27:16+09:00	alert	persistence:ps-09	192.0.2.48	user01	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 6
+2026-09-27T10:15:22+09:00	alert	persistence:ps-10	198.51.100.48	user02	0.60	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 7
+2026-09-27T10:49:05+09:00	alert	persistence:ps-11	203.0.113.48	user03	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 5
+2026-09-27T11:23:38+09:00	alert	persistence:ps-12	192.0.2.49	user04	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 6
+2026-09-27T12:11:09+09:00	alert	persistence:ps-13	198.51.100.49	user05	0.65	persistence-change-unconfirmed (T1543/T1053): 임시 폴더 실행 파일, 설명상 지속 동작 없음, 수준 8
+2026-09-27T13:19:27+09:00	alert	persistence:ps-14	203.0.113.49	user06	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 6
+2026-09-27T14:08:14+09:00	alert	persistence:ps-15	192.0.2.53	user07	0.60	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 7
+2026-09-27T15:16:42+09:00	alert	persistence:ps-16	198.51.100.53	svc-lab	0.55	persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 5

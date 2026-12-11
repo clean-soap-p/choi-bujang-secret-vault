@@ -285,6 +285,14 @@
 - `xdr/known-cve/respond.mjs`: `block`만 `xdr/ztna-deny-rules.json`에 `xdr.known_cve.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다(조회 구문은 옮겨 적지 않음). 정상 요청·로그인 계정이 붙은 요청의 주소는 막지 않고, 다른 모듈 규칙과 판정기 기존 규칙은 그대로 둡니다.
 - 결과(`npm run xdr:run -- known-cve`): block 8 · alert 8 · record 8, 정상 이벤트 차단 0건. `node xdr/known-cve/respond.mjs`로 다시 흘려 보면 명확한 공격 8건만 막히고(거부 규칙 7개, 같은 주소 2건은 한 규칙) 16건은 통과합니다.
 
+### 보너스 xdr-04 「몰래 심어진 프로그램을 찾아냅니다」
+
+- `xdr/persistence/read-alerts.mjs`(확인용): 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑습니다(실행 파일 경로는 출력하지 않음, 비밀값처럼 보이는 값은 가림). 경보 24건 · 뽑은 줄 24줄.
+- `xdr/persistence/patterns.json`: 근거 MITRE ATT&CK T1543(시스템 프로세스 생성·변경) · T1053(예약 작업). 서명 없는 새 서비스, 낯선 예약 작업, 시작 폴더의 평소 목록에 없는 프로그램 → 차단 / 서명 미확인·수업 도구 이름·설명만 변경·실행 기록 없음처럼 흔적이 하나뿐인 변경 → 알림. 패턴마다 근거 한 줄.
+- `xdr/persistence/decide.mjs`: 패턴 상수 + `decide(alert)`. `import` 없이, 파일 입출력·네트워크 없이 계산합니다. 지속 장치(서비스·예약 작업·시작 폴더)에 뚜렷한 흔적(서명 없음 확인, 임시·시작 폴더 실행 파일, 평소 목록에 없음·임의 이름·수업 시간 밖, 3건 이상 반복, 여러 지속 방법이 같은 임시 파일)이 2개 이상이고 설명이 지속 동작을 부정하지 않을 때만 `block`. "서명은 확인되지 않음·모름"은 서명 없음으로 세지 않고, 평소 그대로인 서명된 서비스·기존 예약 작업은 `record`.
+- `xdr/persistence/respond.mjs`: `block`만 그 PC 주소를 격리하는 `xdr.persistence.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다(실행 파일 경로는 적지 않음). 계정 이름·감시 에이전트 이름으로는 막지 않고, 정상·애매 경보의 주소는 보호하며, 다른 모듈 규칙과 판정기 기존 규칙은 그대로 둡니다.
+- 결과(`npm run xdr:run -- persistence`): block 8 · alert 8 · record 8, 정상 이벤트 차단 0건. `node xdr/persistence/respond.mjs`로 다시 흘려 보면 명확한 공격 8건만 막히고(거부 규칙 7개, 같은 PC 주소 2건은 한 규칙) 16건은 통과합니다.
+
 ---
 
 ## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」

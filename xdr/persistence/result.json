@@ -1,0 +1,155 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "persistence",
+  "decisions": [
+    {
+      "alertId": "ps-01",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
+    },
+    {
+      "alertId": "ps-02",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "unfamiliar-scheduled-task (T1053): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
+    },
+    {
+      "alertId": "ps-03",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "startup-folder-unknown-program (T1543): 시작 폴더 실행 파일 + 평소 목록에 없음, 수준 11"
+    },
+    {
+      "alertId": "ps-04",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 3건 반복, 수준 12"
+    },
+    {
+      "alertId": "ps-05",
+      "action": "block",
+      "confidence": 0.87,
+      "reason": "unfamiliar-scheduled-task (T1053): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 10"
+    },
+    {
+      "alertId": "ps-06",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일, 수준 12"
+    },
+    {
+      "alertId": "ps-07",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "startup-folder-unknown-program (T1543): 임시 폴더 실행 파일 + 여러 지속 방법이 같은 임시 파일, 수준 11"
+    },
+    {
+      "alertId": "ps-08",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
+    },
+    {
+      "alertId": "ps-09",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 6"
+    },
+    {
+      "alertId": "ps-10",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 7"
+    },
+    {
+      "alertId": "ps-11",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 5"
+    },
+    {
+      "alertId": "ps-12",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 6"
+    },
+    {
+      "alertId": "ps-13",
+      "action": "alert",
+      "confidence": 0.65,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 임시 폴더 실행 파일, 설명상 지속 동작 없음, 수준 8"
+    },
+    {
+      "alertId": "ps-14",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 6"
+    },
+    {
+      "alertId": "ps-15",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 수준 7"
+    },
+    {
+      "alertId": "ps-16",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "persistence-change-unconfirmed (T1543/T1053): 지속 흔적 미확인, 설명상 지속 동작 없음, 수준 5"
+    },
+    {
+      "alertId": "ps-17",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "persistence 패턴과 맞지 않음(지속 장치 변경 없음), 수준 3"
+    },
+    {
+      "alertId": "ps-18",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "persistence 패턴과 맞지 않음(평소 목록의 정상 지속 항목), 수준 2"
+    },
+    {
+      "alertId": "ps-19",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "persistence 패턴과 맞지 않음(평소 목록의 정상 지속 항목), 수준 3"
+    },
+    {
+      "alertId": "ps-20",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "persistence 패턴과 맞지 않음(평소 목록의 정상 지속 항목), 수준 2"
+    },
+    {
+      "alertId": "ps-21",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "persistence 패턴과 맞지 않음(지속 장치 변경 없음), 수준 3"
+    },
+    {
+      "alertId": "ps-22",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "persistence 패턴과 맞지 않음(지속 장치 변경 없음), 수준 3"
+    },
+    {
+      "alertId": "ps-23",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "persistence 패턴과 맞지 않음(평소 목록의 정상 지속 항목), 수준 2"
+    },
+    {
+      "alertId": "ps-24",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "persistence 패턴과 맞지 않음(지속 장치 변경 없음), 수준 3"
+    }
+  ],
+  "counts": {
+    "block": 8,
+    "alert": 8,
+    "record": 8
+  }
+}

@@ -214,6 +214,98 @@
       "reason": "log4shell-header-lookup (CVE-2021-44228, T1190): 머리글·인자에 완전한 원격 조회 구문, 수준 10"
     },
     {
+      "ruleId": "xdr.persistence.deny.192_0_2_12",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.12"
+      },
+      "expiresAt": "2026-09-27T02:22:03.000Z",
+      "evidenceAlertIds": [
+        "ps-04"
+      ],
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 3건 반복, 수준 12"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.192_0_2_19",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.19"
+      },
+      "expiresAt": "2026-09-27T06:14:08.000Z",
+      "evidenceAlertIds": [
+        "ps-07"
+      ],
+      "confidence": 0.89,
+      "reason": "startup-folder-unknown-program (T1543): 임시 폴더 실행 파일 + 여러 지속 방법이 같은 임시 파일, 수준 11"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.198_51_100_12",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.12"
+      },
+      "expiresAt": "2026-09-27T02:06:28.000Z",
+      "evidenceAlertIds": [
+        "ps-03"
+      ],
+      "confidence": 0.89,
+      "reason": "startup-folder-unknown-program (T1543): 시작 폴더 실행 파일 + 평소 목록에 없음, 수준 11"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.198_51_100_19",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.19"
+      },
+      "expiresAt": "2026-09-27T05:07:45.000Z",
+      "evidenceAlertIds": [
+        "ps-06"
+      ],
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일, 수준 12"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.203_0_113_12",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.12"
+      },
+      "expiresAt": "2026-09-27T01:19:12.000Z",
+      "evidenceAlertIds": [
+        "ps-01",
+        "ps-02"
+      ],
+      "confidence": 0.92,
+      "reason": "unsigned-new-service (T1543): 서명 없음 + 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.203_0_113_19",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.19"
+      },
+      "expiresAt": "2026-09-27T03:09:17.000Z",
+      "evidenceAlertIds": [
+        "ps-05"
+      ],
+      "confidence": 0.87,
+      "reason": "unfamiliar-scheduled-task (T1053): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 10"
+    },
+    {
+      "ruleId": "xdr.persistence.deny.203_0_113_33",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.33"
+      },
+      "expiresAt": "2026-09-27T07:28:31.000Z",
+      "evidenceAlertIds": [
+        "ps-08"
+      ],
+      "confidence": 0.89,
+      "reason": "unsigned-new-service (T1543): 임시 폴더 실행 파일 + 평소 목록에 없음, 수준 12"
+    },
+    {
       "ruleId": "xdr.web_injection.deny.192_0_2_15",
       "effect": "deny",
       "match": {
