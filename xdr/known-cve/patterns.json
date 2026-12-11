@@ -1,0 +1,39 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "known-cve",
+  "source": "CVE-2021-44228 (Apache Log4j2 JNDI 조회 원격 코드 실행, https://nvd.nist.gov/vuln/detail/CVE-2021-44228) · MITRE ATT&CK T1190 Exploit Public-Facing Application (https://attack.mitre.org/techniques/T1190/)",
+  "patterns": [
+    {
+      "name": "log4shell-header-lookup",
+      "technique": "T1190",
+      "cve": "CVE-2021-44228",
+      "action": "block",
+      "find": { "field": "요청 머리글(User-Agent 등)", "marker": "완전한 원격 조회 구문: 달러 중괄호 + jndi + 원격 프로토콜(ldap·ldaps·rmi·dns·iiop·http) + :// (대소문자·URL 인코딩·lower/upper/기본값 치환 난독화를 풀어 봄)" },
+      "basis": "CVE-2021-44228: Log4j2 가 로그에 남긴 머리글 안의 JNDI 조회 구문을 해석해 원격 코드를 불러오며, 공개 웹 앱을 통한 이 요청은 T1190 악용 형태다."
+    },
+    {
+      "name": "log4shell-argument-lookup",
+      "technique": "T1190",
+      "cve": "CVE-2021-44228",
+      "action": "block",
+      "find": { "field": "요청 주소의 인자(검색어·다음 주소 등)", "marker": "위와 같은 완전한 원격 조회 구문" },
+      "basis": "CVE-2021-44228: 주소 인자 값도 로그에 그대로 남아 같은 JNDI 조회가 실행되므로, 인자 속 완전한 조회 구문은 T1190 악용 형태다."
+    },
+    {
+      "name": "known-vuln-scanner-trace",
+      "technique": "T1190",
+      "cve": "CVE-2021-44228",
+      "action": "alert",
+      "find": { "field": "머리글·주소·경보 설명", "marker": "알려진 취약점 점검 도구 이름(nuclei·log4j-scan 등) 또는 '취약점 점검 흔적' 설명. 완전한 조회 구문과 함께면 차단 근거를 더하고, 혼자면 알림" },
+      "basis": "T1190 정찰 단계: 공개 앱의 알려진 취약점을 찾는 점검 도구 흔적은 악용 전 단계이지만, 혼자서는 정상 점검·수업용 프로그램과 구별되지 않아 알림으로 남긴다."
+    },
+    {
+      "name": "cve-mention-without-lookup",
+      "technique": "T1190",
+      "cve": "CVE-2021-44228",
+      "action": "alert",
+      "find": { "field": "주소·머리글·경보 설명", "marker": "CVE 번호·jndi 단어·중괄호·잘린 조회 조각·라이브러리 이름처럼 비슷한 표기만 있고 완전한 원격 조회 구문은 없음" },
+      "basis": "T1190 탐지(앱 로그 DS0015): 공격 구문 없이 취약점 이름이나 비슷한 글자만 있는 요청은 학습·문서 열람과 구별되지 않아 막지 않고 알림으로만 남긴다."
+    }
+  ]
+}

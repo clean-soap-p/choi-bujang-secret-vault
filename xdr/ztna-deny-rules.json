@@ -122,6 +122,98 @@
       "reason": "password-guessing-burst (T1110.001): 실패 90건"
     },
     {
+      "ruleId": "xdr.known_cve.deny.192_0_2_16",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.16"
+      },
+      "expiresAt": "2026-09-27T02:04:22.000Z",
+      "evidenceAlertIds": [
+        "kc-04"
+      ],
+      "confidence": 0.95,
+      "reason": "log4shell-header-lookup (CVE-2021-44228, T1190): 머리글에 완전한 원격 조회 구문, 4회, 수준 13"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.192_0_2_24",
+      "effect": "deny",
+      "match": {
+        "srcip": "192.0.2.24"
+      },
+      "expiresAt": "2026-09-27T05:06:15.000Z",
+      "evidenceAlertIds": [
+        "kc-07"
+      ],
+      "confidence": 0.93,
+      "reason": "log4shell-header-lookup (CVE-2021-44228, T1190): 머리글에 완전한 원격 조회 구문, 수준 12"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.198_51_100_16",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.16"
+      },
+      "expiresAt": "2026-09-27T01:17:06.000Z",
+      "evidenceAlertIds": [
+        "kc-03"
+      ],
+      "confidence": 0.95,
+      "reason": "log4shell-argument-lookup (CVE-2021-44228, T1190): 인자에 완전한 원격 조회 구문, 6회, 수준 12"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.198_51_100_24",
+      "effect": "deny",
+      "match": {
+        "srcip": "198.51.100.24"
+      },
+      "expiresAt": "2026-09-27T03:08:41.000Z",
+      "evidenceAlertIds": [
+        "kc-06"
+      ],
+      "confidence": 0.95,
+      "reason": "log4shell-argument-lookup (CVE-2021-44228, T1190): 인자에 완전한 원격 조회 구문, 8회, 수준 11"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.203_0_113_10",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.10"
+      },
+      "expiresAt": "2026-09-27T01:14:18.000Z",
+      "evidenceAlertIds": [
+        "kc-01",
+        "kc-02"
+      ],
+      "confidence": 0.93,
+      "reason": "log4shell-header-lookup (CVE-2021-44228, T1190): 머리글에 완전한 원격 조회 구문, 수준 13"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.203_0_113_24",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.24"
+      },
+      "expiresAt": "2026-09-27T02:21:09.000Z",
+      "evidenceAlertIds": [
+        "kc-05"
+      ],
+      "confidence": 0.95,
+      "reason": "log4shell-argument-lookup (CVE-2021-44228, T1190): 인자에 완전한 원격 조회 구문 + 점검 도구 흔적, 수준 12"
+    },
+    {
+      "ruleId": "xdr.known_cve.deny.203_0_113_31",
+      "effect": "deny",
+      "match": {
+        "srcip": "203.0.113.31"
+      },
+      "expiresAt": "2026-09-27T06:19:03.000Z",
+      "evidenceAlertIds": [
+        "kc-08"
+      ],
+      "confidence": 0.96,
+      "reason": "log4shell-header-lookup (CVE-2021-44228, T1190): 머리글·인자에 완전한 원격 조회 구문, 수준 10"
+    },
+    {
       "ruleId": "xdr.web_injection.deny.192_0_2_15",
       "effect": "deny",
       "match": {

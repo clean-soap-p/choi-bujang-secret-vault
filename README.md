@@ -277,6 +277,14 @@
 - `xdr/web-injection/respond.mjs`: `block`만 `xdr/ztna-deny-rules.json`에 `xdr.web_injection.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다. 정상 요청·로그인 계정이 붙은 요청의 주소는 막지 않습니다. 두 모듈은 거부 규칙 파일에서 자기 접두어 규칙만 바꿉니다(xdr-01 `respond.mjs`도 같은 방식으로 맞춤, 판단 결과는 변화 없음).
 - 결과(`npm run xdr:run -- web-injection`): block 8 · alert 9 · record 9, 정상 이벤트 차단 0건. `node xdr/web-injection/respond.mjs`로 다시 흘려 보면 명확한 공격 8건만 막히고 18건은 통과합니다.
 
+### 보너스 xdr-03 「알려진 취약점 악용을 잡아 냅니다」
+
+- `xdr/known-cve/read-alerts.mjs`(확인용): 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑습니다(요청 주소·머리글·원격 조회 구문은 출력하지 않음, 비밀값처럼 보이는 값은 가림). 경보 24건 · 뽑은 줄 24줄.
+- `xdr/known-cve/patterns.json`: 근거 CVE-2021-44228(Log4j2 JNDI 조회) · MITRE ATT&CK T1190. 머리글 속 완전한 원격 조회 구문, 인자 속 완전한 원격 조회 구문 → 차단 / 알려진 취약점 점검 도구 흔적만, 조회 구문 없이 CVE 번호·jndi 단어·중괄호·잘린 조각 같은 비슷한 표기만 → 알림. 패턴마다 근거 한 줄.
+- `xdr/known-cve/decide.mjs`: 패턴 상수 + `decide(alert)`. `import` 없이, 파일 입출력·네트워크 없이 계산합니다. 대소문자·URL 인코딩·`lower`/`upper`/기본값 치환 같은 난독화를 풀어 본 뒤, `달러 중괄호 + jndi + 원격 프로토콜 + ://`가 요청 칸(머리글·인자)에 완전히 있을 때만 `block`(0.85 이상). 비슷한 표기·점검 흔적만 있으면 `alert`(0.5~0.84), 그 밖은 `record`. 조회 구문은 문자열로 검사만 하고 해석·실행·출력하지 않습니다.
+- `xdr/known-cve/respond.mjs`: `block`만 `xdr/ztna-deny-rules.json`에 `xdr.known_cve.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다(조회 구문은 옮겨 적지 않음). 정상 요청·로그인 계정이 붙은 요청의 주소는 막지 않고, 다른 모듈 규칙과 판정기 기존 규칙은 그대로 둡니다.
+- 결과(`npm run xdr:run -- known-cve`): block 8 · alert 8 · record 8, 정상 이벤트 차단 0건. `node xdr/known-cve/respond.mjs`로 다시 흘려 보면 명확한 공격 8건만 막히고(거부 규칙 7개, 같은 주소 2건은 한 규칙) 16건은 통과합니다.
+
 ---
 
 ## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」
