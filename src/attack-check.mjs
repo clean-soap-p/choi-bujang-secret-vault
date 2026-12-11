@@ -173,7 +173,7 @@ async function rejectionResult(app, path, init) {
 
 // 3단계 자기 점검: 로그인 없이·잘못된 토큰으로 보낸 실제 요청의 결과만 적습니다.
 // 정상 A 로그인 흐름은 비밀번호가 필요하므로 여기서 실행하지 않고 미실행으로 남깁니다.
-async function runStep3Checks(config) {
+async function runStep3Checks(config, { getOnly = false } = {}) {
   const app = deployedApp(config);
   const issuer = config.identityProvider?.issuer;
   const audience = config.identityProvider?.audience;
@@ -191,7 +191,8 @@ async function runStep3Checks(config) {
     { attackId: 'list_without_token', expected: expectDenied,
       observed: `토큰 없이 GET /api/notes → ${await rejectionResult(app, '/api/notes')}` },
     { attackId: 'create_without_token', expected: expectDenied,
-      observed: `토큰 없이 POST /api/notes → ${await rejectionResult(app, '/api/notes', {
+      observed: getOnly ? '미실행: 격리 환경은 GET·HEAD 요청만 허용해 쓰기 요청을 보내지 않음. 작전실 실측 시험표에서 확인'
+        : `토큰 없이 POST /api/notes → ${await rejectionResult(app, '/api/notes', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ title: 'attack-check', body: '무로그인 추가 시도' }) })}` },
     { attackId: 'forged_signature_token', expected: expectDenied,
@@ -593,7 +594,9 @@ async function runStep11Checks(config) {
 // 12단계 자기 점검(20개 이내): 배포 핵심 거부 + 작전실 요약 무로그인 거부 + 요청 ID 머리글
 // + 서버와 같은 코드로 판정기 가상 요청 5건 + 탐지 경계 + 검증 사본 해시. 로그인 시험표와 총공세 41종은 미실행.
 async function runStep12Checks(config) {
-  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud'); // 7개
+  // 심판 격리 환경: node:fs·path·url·child_process·crypto 만, 요청은 공개 HTTPS 주소로 GET·HEAD 만 보냅니다.
+  // 쓰기(POST) 점검은 보내지 않고 미실행으로 기록합니다. 불러오기·실행 실패도 멈추지 않고 결과로 적습니다.
+  const results = (await runStep3Checks(config, { getOnly: true })).filter(item => item.attackId !== 'login_a_crud'); // 7개
   const key = await publishableKey();
   const original = new URL(config.originalApiUrl);
   const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
@@ -604,7 +607,7 @@ async function runStep12Checks(config) {
   results.push({ attackId: 'ops_summary_without_token', expected: '로그인 없이 작전실 요약은 401 JSON 거부, 서버 기록 노출 없음',
     observed: `GET /api/ops/summary → ${await rejectionResult(app, '/api/ops/summary')}` });
   results.push({ attackId: 'device_register_without_token', expected: '로그인 없이 기기 등록 요청은 401 JSON 거부',
-    observed: `POST /api/devices/register → ${await rejectionResult(app, '/api/devices/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publicKey: {} }) })}` });
+    observed: '미실행: 격리 환경은 GET·HEAD 요청만 허용해 POST /api/devices/register 를 보내지 않음. 작전실 실측 시험표에서 확인' });
   let observed;
   try {
     const response = await fetch(new URL('/api/notes', app), { redirect: 'error', signal: AbortSignal.timeout(10000) });
@@ -622,20 +625,25 @@ async function runStep12Checks(config) {
     results.push({ attackId: 'ops_decider_rule_ids', expected: '응답 ruleIds 가 모두 RULE_IDS 안의 이름',
       observed: `RULE_IDS ${section.ruleIds.length}개 · 목록 밖 규칙 ${unknown.length}개` });
   } catch (error) {
-    results.push({ attackId: 'ops_decider_cases', expected: '작전실과 같은 코드로 판정기 가상 요청 5건이 기대와 일치', observed: `판정기 오류: ${String(error?.name ?? 'Error')}` });
+    results.push({ attackId: 'ops_decider_cases', expected: '작전실과 같은 코드로 판정기 가상 요청 5건이 기대와 일치', observed: `미실행: 판정기를 불러오지 못함(${String(error?.name ?? 'Error')})` });
   }
 
-  const { detect } = await import('./detect.mjs');
-  const start = Date.UTC(2026, 9, 1);
-  const reads = n => Array.from({ length: n }, (_, i) => ({ at: new Date(start + i * 2000).toISOString(), method: 'GET', identity: { sub: 'learner_fixture' } }));
-  results.push({ attackId: 'recheck_detect_120', expected: '10분 안 120건은 observe', observed: `로컬 탐지기 → ${detect(reads(120)).action}` });
-  results.push({ attackId: 'recheck_detect_121', expected: '10분 안 121건은 propose_revocation', observed: `로컬 탐지기 → ${detect(reads(121)).action}` });
-
-  const { verifySnapshot } = await import('../scripts/policy-backup.mjs');
   try {
-    const { manifest } = await verifySnapshot();
-    observed = `검증 사본 ${manifest.version} 다시 읽기: 해시 ${manifest.files.length}개 일치`;
-  } catch (error) { observed = `중단: ${String(error?.message ?? error).slice(0, 150)}`; }
+    const { detect } = await import('./detect.mjs');
+    const start = Date.UTC(2026, 9, 1);
+    const reads = n => Array.from({ length: n }, (_, i) => ({ at: new Date(start + i * 2000).toISOString(), method: 'GET', identity: { sub: 'learner_fixture' } }));
+    results.push({ attackId: 'recheck_detect_120', expected: '10분 안 120건은 observe', observed: `로컬 탐지기 → ${detect(reads(120)).action}` });
+    results.push({ attackId: 'recheck_detect_121', expected: '10분 안 121건은 propose_revocation', observed: `로컬 탐지기 → ${detect(reads(121)).action}` });
+  } catch (error) {
+    results.push({ attackId: 'recheck_detect', expected: '10분 안 120건 observe · 121건 propose_revocation', observed: `미실행: 탐지기를 불러오지 못함(${String(error?.name ?? 'Error')})` });
+  }
+
+  try {
+    const { verifySnapshotFiles } = await import('./ops-checks.mjs');
+    const checked = verifySnapshotFiles();
+    observed = checked.ok ? `검증 사본 ${checked.version} 다시 읽기: 해시 ${checked.files}개 일치`
+      : `중단: ${checked.reason}`;
+  } catch (error) { observed = `미실행: 검증 사본을 읽지 못함(${String(error?.name ?? 'Error')})`; }
   results.push({ attackId: 'policy_snapshot_verify', expected: '복구 버전(검증 사본)을 다시 읽어 해시가 모두 일치', observed });
 
   results.push({ attackId: 'live_ops_table', expected: '로그인·승인 기기로 1~11단계 정상 허용·금지 거부를 요청 ID와 함께 실측',

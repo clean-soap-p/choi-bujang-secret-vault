@@ -65,3 +65,17 @@ export async function snapshotSection() {
     dbPolicies: { state: 'not_run', files: dbFiles, note: 'DB 정책 SQL은 배포 함수에 포함하지 않음. 내 PC에서 npm run policy -- verify 로 확인' },
   };
 }
+
+// 자기 점검용: 검증 사본 파일을 node:fs 로 다시 읽어 manifest 의 SHA-256 과 대조합니다(쓰기 없음).
+export function verifySnapshotFiles() {
+  const base = new URL('../backups/policy/v1/', import.meta.url);
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(new URL('manifest.json', base), 'utf8')); } catch { return { ok: false, reason: '검증 사본 목록(manifest.json)을 읽지 못함' }; }
+  if (!Array.isArray(manifest?.files) || !manifest.files.length) return { ok: false, reason: '사본 목록 형식이 맞지 않음' };
+  for (const file of manifest.files) {
+    let text;
+    try { text = readFileSync(new URL(file.name, base), 'utf8').replace(/\r\n?/gu, '\n'); } catch { return { ok: false, reason: `사본 파일 없음: ${file.name}` }; }
+    if (sha256Hex(text) !== file.sha256) return { ok: false, reason: `해시 불일치: ${file.name}` };
+  }
+  return { ok: true, version: manifest.version, files: manifest.files.length };
+}
