@@ -1,8 +1,36 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 6단계 「등록한 기기만 자료실에 들어옵니다」
+## 현재 단계: 7단계 「평소와 다른 접속은 다시 확인합니다」
 
 ### 지금 작동하는 것
+
+- `src/decider.mjs` 규칙 순서(`RULE_IDS`: `starter.deny`, `device_registered`, `step_up_required`):
+  1. `device_registered`(6단계): `deviceRegistered === true`가 아니면 `deny · device_not_registered`.
+  2. `step_up_required`(7단계): 엔진이 넘긴 가상 접속 사건에 평소와 다른 신호가 하나라도 있으면 `step_up · step_up_required`(다시 로그인 요구). 영구 차단(`deny`)하지 않습니다.
+  3. 평소와 같은 접속, 또는 평소와 달랐지만 엔진이 새 로그인을 확인한 요청(`stepUp.verified === true`, `authAgeSeconds` 0~300초)은 다시 판정해 `allow · approved`.
+- 평소와 다른 신호(사유): `region_changed`(지역이 `local`이 아님), `unfamiliar_network`(네트워크가 `usual`이 아님), `unusual_hour`(00~05시), `bulk_activity`/`bulk_write`(최근 15분 사건 count 10 이상, 쓰기 요청이면 `bulk_write`). 계약상 응답은 5개 이름만 담을 수 있어 사유는 `reasonCode`·규칙 이름으로 남기고, 어떤 신호였는지는 `unusualSignals(readContext(request))`로 같은 요청에서 다시 계산할 수 있습니다.
+
+### 입력 검사 (7단계 제작 1)
+
+- `readContext()`는 `signals.source === "judge_fixture"`(엔진이 넘긴 심판 가상 사건)일 때만 지역·네트워크·시각을 읽습니다. `none`·`client_header` 같은 다른 출처, 빠진 값, `unknown`, 형식이 틀린 값은 모두 `null`(모름)로 두고 임의의 정상값으로 채우지 않습니다. 위조한 클라이언트 헤더 값은 근거로 승격되지 않습니다.
+- `recentEvents`는 `{kind, ageSeconds, count}` 형식이 맞는 항목만(최대 12건), `stepUp`은 `verified === true`와 정수 나이일 때만 인정합니다. 판정기는 계약 이름만 읽습니다(`request.identity`·`device`·`role`·`geo` 없음).
+
+### 다시 로그인 계약 (7단계 제작 3)
+
+- 계약에는 엔진이 새 로그인을 검증해 넘기는 `stepUp {verified, authAgeSeconds}`가 있습니다. 판정기는 이 값으로 확인 전에는 `step_up`, 새 로그인 뒤 요청은 다시 판정해 `allow`합니다(가상 요청으로 시험).
+- 배포된 자료실(Vercel 서버 함수)은 판정 엔진을 거치지 않으므로, 다시 로그인 전 실제 자료 차단·새 요청 허용 실측은 **미실행**입니다. 토큰 원문은 요청에 없고 어디에도 기록하지 않습니다.
+
+### 확인 순서
+
+1. `npm run decider:test` → 등록 기기 정상·미등록 거부·복합 이상 `step_up`·다시 확인 뒤 `allow` 네 줄 모두 `통과`.
+2. `npm run fixture:7` → `정상 사건: allow`, `복합 이상 사건: step_up`.
+3. `npm run bundle`의 자기 점검이 지역만 바뀐 사건·추가 인증 미완료·새 로그인 뒤·위조 출처 사건을 로컬 판정기에 넣은 결과를 기록합니다(심판 판정 아님).
+
+---
+
+## 6단계 기록 「등록한 기기만 자료실에 들어옵니다」
+
+### 6단계에서 한 것
 
 - `src/decider.mjs`의 판정기에 규칙 `device_registered`를 더했습니다(`RULE_IDS`: `starter.deny`, `device_registered`). 판정 요청(`docs/DECIDER_REQUEST.md`, `aleph.decision.v1`)의 `deviceRegistered`가 **정확히 `true`**일 때만 `allow · approved`, `false`이거나 값이 없거나 다른 값이면 `deny · device_not_registered`로 거부합니다.
 - 판정기는 계약의 요청 이름만 읽고(`request.identity`·`request.device`·`request.role`·`request.geo`는 읽지 않음), 어떤 요청에도 계약대로 5개 이름(`schema`·`requestId`·`decision`·`reasonCode`·`ruleIds`)만 담은 응답을 돌려줍니다. 응답의 `ruleIds`는 모두 `RULE_IDS` 안의 이름입니다.
@@ -14,7 +42,7 @@
 - 기기: `deviceId` — 엔진이 확인한 기기의 16자리 소문자 16진수 ID(개인키 아님).
 - 기기 등록 여부: `deviceRegistered` — 참/거짓. 실제 릴레이는 미등록 기기를 판정기보다 먼저 막고, `false`는 심판의 가상 요청에서만 옵니다.
 
-### 확인 순서 (6단계 제작 3)
+### 6단계 확인 순서 (제작 3)
 
 1. `npm run decider:test`
 2. 출력에서 `통과 · 등록 기기의 정상 요청`과 `통과 · 미등록 기기의 가상 요청`(deny · device_not_registered) 두 줄을 확인합니다. 이 명령은 가상 요청 연습이며 심판 판정이 아닙니다. 미등록 기기 공격은 심판이 맡습니다.

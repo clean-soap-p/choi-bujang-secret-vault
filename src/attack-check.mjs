@@ -6,6 +6,7 @@ export async function runAttackChecks(config) {
   if (config.step === 4) return runStep4Checks(config);
   if (config.step === 5) return runStep5Checks(config);
   if (config.step === 6) return runStep6Checks(config);
+  if (config.step === 7) return runStep7Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -315,5 +316,40 @@ async function runStep6Checks(config) {
     }
     results.push({ attackId, expected, observed });
   }
+  return results;
+}
+
+// 7단계 자기 점검: 6단계 점검에 더해 로컬 판정기에 가상 접속 사건을 실제로 넣어 본 결과를 적습니다(심판 판정 아님).
+// 실제 자료실(Vercel 서버 함수)은 판정 엔진을 거치지 않으므로, 다시 로그인 전 실제 자료 차단은 미실행으로 남깁니다.
+async function runStep7Checks(config) {
+  const results = await runStep6Checks(config);
+  const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+  const { decide } = await import('./decider.mjs');
+  const { randomUUID } = await import('node:crypto');
+  const { normal, suspicious } = fixtureRequests();
+  const fresh = request => ({ ...request, requestId: randomUUID() });
+  const cases = [
+    ['decider_normal_event', '정상 가상 사건은 allow', fresh(normal)],
+    ['decider_unusual_composite', '복합 이상 사건(낯선 지역·네트워크·새벽·대량)은 step_up', fresh(suspicious)],
+    ['decider_region_only', '지역만 바뀐 사건도 영구 차단 없이 step_up',
+      fresh({ ...normal, signals: { ...normal.signals, region: 'foreign' } })],
+    ['decider_unverified_step_up', '추가 인증을 마치지 않은 이상 사건은 step_up', fresh({ ...suspicious, stepUp: { verified: false, authAgeSeconds: null } })],
+    ['decider_after_step_up', '엔진이 새 로그인(60초 전)을 확인한 같은 사건은 다시 판정해 allow',
+      fresh({ ...suspicious, stepUp: { verified: true, authAgeSeconds: 60 } })],
+    ['decider_forged_source', '클라이언트 헤더 출처의 정상값은 근거로 승격되지 않아, 엔진의 대량 위험 사건을 덮지 못하고 step_up',
+      fresh({ ...suspicious, signals: { source: 'client_header', region: 'local', network: 'usual', hour: 14 } })],
+  ];
+  for (const [attackId, expected, request] of cases) {
+    let observed;
+    try {
+      const response = await decide(request);
+      observed = `로컬 판정기 → ${response?.decision} · ${response?.reasonCode} · 규칙 ${(response?.ruleIds ?? []).join(',')}`;
+    } catch (error) {
+      observed = `판정기 오류: ${String(error?.name ?? 'Error')}`;
+    }
+    results.push({ attackId, expected, observed });
+  }
+  results.push({ attackId: 'live_step_up_block', expected: '추가 확인 전 실제 자료 없음, 새 로그인 뒤 요청 허용',
+    observed: '미실행: 배포 자료실은 판정 엔진을 거치지 않아 다시 로그인 시각 계약을 실측할 환경이 없음' });
   return results;
 }
