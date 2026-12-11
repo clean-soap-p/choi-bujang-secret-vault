@@ -7,3 +7,6 @@ public/aleph.json
 
 # 2단계: 메모 문장이 든 SQL은 Git에 올리지 않음
 supabase/*.local.sql
+
+# 10단계: 시험 정책 사본(로컬 실습용)
+policy-lab/

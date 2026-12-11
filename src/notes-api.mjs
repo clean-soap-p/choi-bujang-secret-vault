@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from './verify-login.mjs';
+import { saveFirstBackup } from './note-backup.mjs';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TITLE_MAX = 200;
@@ -132,8 +133,8 @@ export async function handleCollection(request, response, deps) {
     return;
   }
   // owner_id는 서버가 확인한 사용자 ID로만 채웁니다(본문의 owner_id·userId는 무시).
-  const { error } = await db.from('notes')
-    .insert({ id: id.toLowerCase(), owner_id: user.userId, title: input.title, content: input.body ?? '' });
+  const row = { id: id.toLowerCase(), owner_id: user.userId, title: input.title, content: input.body ?? '' };
+  const { error } = await db.from('notes').insert(row);
   if (error) {
     if (error.code === '23505') {
       send(response, 409, { error: 'NOTE_ID_EXISTS', message: '같은 id의 메모가 이미 있습니다.' });
@@ -141,6 +142,8 @@ export async function handleCollection(request, response, deps) {
     }
     return dbFailed(response, error);
   }
+  // 10단계: 처음 버전을 비공개 사본(note_backups)에 내용 해시와 함께 남깁니다.
+  await saveFirstBackup(db, row);
   markResource(response, `note:${id.toLowerCase()}`);
   send(response, 201, { id: id.toLowerCase() });
 }

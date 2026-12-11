@@ -1,0 +1,49 @@
+{
+  "schema": "aleph.policy-snapshot.v1",
+  "version": "v1",
+  "createdAt": "2026-12-11T01:04:34.220Z",
+  "files": [
+    {
+      "name": "decider.mjs",
+      "source": "src/decider.mjs",
+      "kind": "판정기 규칙",
+      "sha256": "075d546f97c6c5234eae159d78ab9da3d727448782468e62a9e13a69abf709f3",
+      "bytes": 10564
+    },
+    {
+      "name": "allowed-routes.json",
+      "source": "aleph.config.json#allowedRoutes",
+      "kind": "allowedRoutes",
+      "sha256": "ab558bf1b1713e9046ff2e3272392a5c8d4b5c5d921f8d5e191b284c15b66cad",
+      "bytes": 126
+    },
+    {
+      "name": "db/step4-rls.sql",
+      "source": "supabase/step4-rls.sql",
+      "kind": "DB 접근 정책",
+      "sha256": "4018341f62ed697327f4cde771a3dbd976e558a8ef70a0f687fcc78bd7c93855",
+      "bytes": 3204
+    },
+    {
+      "name": "db/step5-revoke.sql",
+      "source": "supabase/step5-revoke.sql",
+      "kind": "DB 접근 정책",
+      "sha256": "c1aa82c558b7a62e47a1d2d4295c0f72f62a5ca00b16d86c35566b333c978978",
+      "bytes": 1948
+    },
+    {
+      "name": "db/step8-zones.sql",
+      "source": "supabase/step8-zones.sql",
+      "kind": "DB 접근 정책",
+      "sha256": "58733143e318b36487ca39944512d05f6d5c78475c7f392c2d9788c61ef73bae",
+      "bytes": 2350
+    },
+    {
+      "name": "db/step10-restore.sql",
+      "source": "supabase/step10-restore.sql",
+      "kind": "DB 접근 정책",
+      "sha256": "858600fa634beb6edb1a9b484256ea7685a6077b587d8a5b98698ca0db9a4e28",
+      "bytes": 2875
+    }
+  ]
+}
