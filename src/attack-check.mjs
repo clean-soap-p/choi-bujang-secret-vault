@@ -120,11 +120,34 @@ async function runStep2Checks(config) {
   return results;
 }
 
-const b64url = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+// 격리 환경(Buffer 없음)에서도 돌도록 내장 문자열 기능만으로 UTF-8 → base64url 변환합니다.
+const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function utf8Bytes(text) {
+  const bytes = [];
+  for (const char of String(text)) {
+    const code = char.codePointAt(0);
+    if (code < 0x80) bytes.push(code);
+    else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+    else if (code < 0x10000) bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+    else bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 63), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+  }
+  return bytes;
+}
+function base64url(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += B64_CHARS[(n >> 18) & 63] + B64_CHARS[(n >> 12) & 63];
+    if (i + 1 < bytes.length) out += B64_CHARS[(n >> 6) & 63];
+    if (i + 2 < bytes.length) out += B64_CHARS[n & 63];
+  }
+  return out;
+}
+const b64url = value => base64url(utf8Bytes(JSON.stringify(value)));
 
 // 서명이 맞지 않는 가짜 토큰을 만듭니다. 실제 키로 서명하지 않으므로 진짜 로그인 토큰이 아닙니다.
 function fakeToken(claims) {
-  const signature = Buffer.from('not-a-real-signature-for-attack-check').toString('base64url');
+  const signature = base64url(utf8Bytes('not-a-real-signature-for-attack-check'));
   return `${b64url({ alg: 'ES256', typ: 'JWT', kid: 'attack-check' })}.${b64url(claims)}.${signature}`;
 }
 
@@ -551,7 +574,7 @@ async function runStep11Checks(config) {
     const h = text => createHash('sha256').update(text, 'utf8').digest('hex');
     const base = { method: 'PUT', path: '/api/notes/demo', query: '', bodySha256: h(canonicalJson({ title: 't', body: 'b' })),
       timestamp: String(Math.floor(Date.now() / 1000)), nonce: 'attackcheck_nonce_01', tokenSha256: h('token') };
-    const signature = Buffer.from(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new TextEncoder().encode(signingText(base)))).toString('base64url');
+    const signature = base64url([...new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new Uint8Array(utf8Bytes(signingText(base)))))]);
     const verdict = changes => (checkSignature(jwk, signingText({ ...base, ...changes }), signature) ? '통과' : '거부');
     results.push({ attackId: 'device_signature_valid', expected: '서명한 그대로의 요청은 통과', observed: `로컬 서명 검증 → ${verdict({})}` });
     results.push({ attackId: 'device_signature_path_changed', expected: '서명 뒤 경로를 바꾸면 거부', observed: `로컬 서명 검증 → ${verdict({ path: '/api/notes/other' })}` });
@@ -591,7 +614,7 @@ async function runStep12Checks(config) {
   results.push({ attackId: 'request_id_header', expected: '거부 응답에도 서버 기록과 맞출 요청 ID(X-Request-Id)가 붙음', observed });
 
   try {
-    const { deciderSection } = await import('./ops-api.mjs');
+    const { deciderSection } = await import('./ops-checks.mjs');
     const section = await deciderSection();
     results.push({ attackId: 'ops_decider_cases', expected: '작전실과 같은 코드로 판정기 가상 요청 5건이 기대와 일치',
       observed: `로컬 판정기 ${section.matched}/${section.total} 일치 · ${section.cases.map(item => `${item.decision}`).join(',')}` });
