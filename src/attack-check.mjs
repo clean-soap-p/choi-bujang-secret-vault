@@ -5,6 +5,7 @@ export async function runAttackChecks(config) {
   if (config.step === 3) return runStep3Checks(config);
   if (config.step === 4) return runStep4Checks(config);
   if (config.step === 5) return runStep5Checks(config);
+  if (config.step === 6) return runStep6Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -286,5 +287,33 @@ async function runStep5Checks(config) {
   }
   results.push({ attackId: 'cross_account_access', expected: 'A는 자기 메모 사용, B의 A 메모 접근과 무로그인 요청은 거부',
     observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저에서 A·B로 직접 확인' });
+  return results;
+}
+
+// 6단계 자기 점검: 5단계까지의 배포 점검을 다시 보내고, 판정기(src/decider.mjs)에
+// 등록 기기 요청과 미등록 기기 가상 요청을 실제로 넣어 본 결과를 적습니다(로컬 연습, 심판 판정 아님).
+async function runStep6Checks(config) {
+  const results = await runStep5Checks(config);
+  const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+  const { decide } = await import('./decider.mjs');
+  const { normal } = fixtureRequests();
+  const { randomUUID } = await import('node:crypto');
+  const cases = [
+    ['decider_registered_device', '등록 기기 요청은 allow', normal],
+    ['decider_unregistered_device', '미등록 기기 가상 요청은 deny · device_not_registered',
+      { ...normal, requestId: randomUUID(), deviceRegistered: false }],
+    ['decider_missing_device_flag', '기기 등록 값이 없는 가상 요청은 deny · device_not_registered',
+      (({ deviceRegistered, ...rest }) => ({ ...rest, requestId: randomUUID() }))(normal)],
+  ];
+  for (const [attackId, expected, request] of cases) {
+    let observed;
+    try {
+      const response = await decide(request);
+      observed = `로컬 판정기 → ${response?.decision} · ${response?.reasonCode} · 규칙 ${(response?.ruleIds ?? []).join(',')}`;
+    } catch (error) {
+      observed = `판정기 오류: ${String(error?.name ?? 'Error')}`;
+    }
+    results.push({ attackId, expected, observed });
+  }
   return results;
 }

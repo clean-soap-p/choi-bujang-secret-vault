@@ -1,8 +1,30 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 5단계 「자료 요청을 서버 한곳으로 모읍니다」
+## 현재 단계: 6단계 「등록한 기기만 자료실에 들어옵니다」
 
 ### 지금 작동하는 것
+
+- `src/decider.mjs`의 판정기에 규칙 `device_registered`를 더했습니다(`RULE_IDS`: `starter.deny`, `device_registered`). 판정 요청(`docs/DECIDER_REQUEST.md`, `aleph.decision.v1`)의 `deviceRegistered`가 **정확히 `true`**일 때만 `allow · approved`, `false`이거나 값이 없거나 다른 값이면 `deny · device_not_registered`로 거부합니다.
+- 판정기는 계약의 요청 이름만 읽고(`request.identity`·`request.device`·`request.role`·`request.geo`는 읽지 않음), 어떤 요청에도 계약대로 5개 이름(`schema`·`requestId`·`decision`·`reasonCode`·`ruleIds`)만 담은 응답을 돌려줍니다. 응답의 `ruleIds`는 모두 `RULE_IDS` 안의 이름입니다.
+- 이번 단계는 따로 설치할 접속 프로그램이 없습니다. 인증서·CA·서명 키를 새로 만들거나 Git에 넣지 않았습니다. 기존 자료실 주소·화면·서버 함수(1~5단계)는 그대로입니다.
+
+### 판정 요청에서 사용자와 기기가 들어오는 곳 (6단계 제작 1)
+
+- 사용자: `subjectId` — 엔진이 발급자·대상·반·프로젝트로 만든 가명 주체 ID(Supabase 사용자 번호와 직접 비교하지 않음).
+- 기기: `deviceId` — 엔진이 확인한 기기의 16자리 소문자 16진수 ID(개인키 아님).
+- 기기 등록 여부: `deviceRegistered` — 참/거짓. 실제 릴레이는 미등록 기기를 판정기보다 먼저 막고, `false`는 심판의 가상 요청에서만 옵니다.
+
+### 확인 순서 (6단계 제작 3)
+
+1. `npm run decider:test`
+2. 출력에서 `통과 · 등록 기기의 정상 요청`과 `통과 · 미등록 기기의 가상 요청`(deny · device_not_registered) 두 줄을 확인합니다. 이 명령은 가상 요청 연습이며 심판 판정이 아닙니다. 미등록 기기 공격은 심판이 맡습니다.
+3. `npm run bundle`의 자기 점검이 같은 판정기에 등록 기기·미등록 기기·등록 값 없음 요청을 넣어 본 결과를 기록합니다.
+
+---
+
+## 5단계 기록 「자료 요청을 서버 한곳으로 모읍니다」
+
+### 5단계에서 한 것
 
 - 브라우저의 메모 읽기·추가·수정·삭제는 모두 Vercel 서버 함수 `/api/notes`, `/api/notes/:id`로만 갑니다. 브라우저 코드가 Supabase 자료(`/rest/v1/...`, `supabase.from(...)`)를 직접 부르는 곳은 없었습니다(5단계 제작 1 점검 결과: 없음).
 - (가점) 로그인·로그아웃도 서버 함수 `POST /api/auth/login`, `POST /api/auth/logout`(`src/auth-api.mjs`)로 옮겨 **화면 코드에 Supabase 주소·공개 키가 하나도 없습니다.** 서버가 공식 SDK(`signInWithPassword`)로 비밀번호를 확인하고 접근 토큰과 만료 시각만 돌려주며(refresh token은 브라우저로 보내지 않음), 화면은 토큰을 그 탭의 `sessionStorage`에만 둡니다. 토큰이 만료되면 다시 로그인합니다.
@@ -10,12 +32,12 @@
 - 서버 함수의 로그인 검사(`src/verify-login.mjs`)와 소유자 검사(`src/notes-api.mjs`), 서버 전용 환경변수(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)는 4단계와 같습니다. RLS와 4단계 정책도 이중 안전장치로 남겨 둡니다.
 - 원본 자료 API 주소(쿼리 없음)는 `aleph.config.json`의 `originalApiUrl`에 적었습니다: `https://ztcigojycauztegwvjfn.supabase.co/rest/v1/notes`.
 
-### 다시 실행하는 방법
+### 5단계 다시 실행 방법
 
 1. SQL Editor에서 `supabase/step5-revoke.sql`의 확인 쿼리로 적용 전 권한 기록 → 적용 부분 실행 → 확인 쿼리를 **새 탭에서 따로** 다시 실행해 비교합니다(기대값: anon·authenticated 모두 false, service_role만 true).
 2. GitHub에 push하면 Vercel이 다시 배포합니다(환경변수는 그대로).
 
-### 직접 확인 방법
+### 5단계 직접 확인 방법
 
 - 크롬 시크릿 창에서 A로 로그인해 자기 메모 추가·수정·삭제가 되는지, Edge InPrivate 창의 B에게 A 메모가 보이지 않는지 확인합니다. 로그인하지 않은 `/api/notes` 요청은 `401`이어야 합니다.
 - 개발자 도구(F12) → Network 탭에서 메모 작업 시 요청이 `/api/notes…`로만 가는지 확인합니다(`supabase.co/rest/v1`로 가는 요청 없음).
