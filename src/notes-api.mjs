@@ -4,12 +4,15 @@
 // - DB는 서버 전용 키(SUPABASE_SECRET_KEY)로만 읽고 씁니다. 키는 응답·로그에 넣지 않습니다.
 // - 4단계: 읽기·추가·수정·삭제 모두 서버가 검증한 사용자 ID와 DB의 owner_id가 같을 때만 허용합니다.
 //   조건이 맞지 않으면 기본 거부합니다. 남의 메모는 있는지 여부도 알리지 않도록 404로 답합니다.
+// - 8단계: 응답마다 자원 ID 머리글(X-Resource-Id: note:<id> · notes:list)을 붙여 메모 구역을 표시하고,
+//   거부할 때는 짧은 사유 코드(reason)를 응답과 서버 로그에 남깁니다(사용자 ID·본문·토큰은 로그에 넣지 않음).
+//   화면 메뉴나 요청 본문의 role·owner_id는 권한 근거로 쓰지 않습니다.
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from './verify-login.mjs';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const TITLE_MAX = 200;
 const BODY_MAX = 4000;
 
@@ -29,13 +32,22 @@ function defaultDeps() {
   return cached;
 }
 
-const send = (response, status, body) => {
+export const send = (response, status, body) => {
   response.status(status).json(body);
 };
 
+// 8단계: 서버가 요청마다 구역을 구별하는 자원 ID 표시
+export const markResource = (response, resourceId) => response.setHeader('X-Resource-Id', resourceId);
+
+// 8단계: 거부 사유를 짧게 남깁니다(응답의 reason + 서버 로그 한 줄).
+export function deny(response, status, error, reason, extra = {}) {
+  console.info(`api deny: ${reason}`);
+  send(response, status, { error, reason, ...extra });
+}
+
 const toNote = row => ({ id: row.id, title: row.title, body: row.content });
 
-function readJsonBody(request) {
+export function readJsonBody(request) {
   const raw = request.body;
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
   if (typeof raw === 'string') {
@@ -47,12 +59,12 @@ function readJsonBody(request) {
   return null;
 }
 
-function validText(value, max, { allowEmpty }) {
+export function validText(value, max, { allowEmpty }) {
   return typeof value === 'string' && value.length <= max && (allowEmpty || value.trim().length > 0);
 }
 
 // 모든 요청의 공통 입구: 헤더 설정 → 서버 설정 확인 → 로그인 토큰 검사.
-async function authenticate(request, response, deps) {
+export async function authenticate(request, response, deps) {
   response.setHeader('Cache-Control', 'no-store');
   let resolved;
   try {
@@ -70,13 +82,13 @@ async function authenticate(request, response, deps) {
   }
   if (!user?.userId) {
     response.setHeader('WWW-Authenticate', 'Bearer');
-    send(response, 401, { error: 'LOGIN_REQUIRED', message: '로그인이 필요합니다. 유효한 로그인 토큰을 보내 주세요.' });
+    deny(response, 401, 'LOGIN_REQUIRED', 'login_required', { message: '로그인이 필요합니다. 유효한 로그인 토큰을 보내 주세요.' });
     return null;
   }
   return { user, db: resolved.db };
 }
 
-function dbFailed(response, error) {
+export function dbFailed(response, error) {
   console.error('notes api: DB 처리 실패', error?.code ?? 'unknown');
   send(response, 502, { error: 'NOTES_DB_FAILED' });
 }
@@ -99,6 +111,7 @@ export async function handleCollection(request, response, deps) {
       .eq('owner_id', user.userId)
       .order('created_at', { ascending: true });
     if (error || !Array.isArray(data)) return dbFailed(response, error);
+    markResource(response, 'notes:list');
     send(response, 200, data.map(toNote));
     return;
   }
@@ -128,6 +141,7 @@ export async function handleCollection(request, response, deps) {
     }
     return dbFailed(response, error);
   }
+  markResource(response, `note:${id.toLowerCase()}`);
   send(response, 201, { id: id.toLowerCase() });
 }
 
@@ -145,16 +159,17 @@ export async function handleItem(request, response, deps) {
 
   const rawId = Array.isArray(request.query?.id) ? request.query.id[0] : request.query?.id;
   if (typeof rawId !== 'string' || !UUID.test(rawId)) {
-    send(response, 404, { error: 'NOTE_NOT_FOUND' });
+    deny(response, 404, 'NOTE_NOT_FOUND', 'not_owner_or_missing');
     return;
   }
   const id = rawId.toLowerCase();
+  markResource(response, `note:${id}`);
 
   if (request.method === 'GET') {
     const { data, error } = await db.from('notes').select('id, title, content')
       .eq('id', id).eq('owner_id', user.userId).maybeSingle();
     if (error) return dbFailed(response, error);
-    if (!data) return send(response, 404, { error: 'NOTE_NOT_FOUND' });
+    if (!data) return deny(response, 404, 'NOTE_NOT_FOUND', 'not_owner_or_missing');
     send(response, 200, toNote(data));
     return;
   }
@@ -163,7 +178,7 @@ export async function handleItem(request, response, deps) {
     const { data, error } = await db.from('notes').delete()
       .eq('id', id).eq('owner_id', user.userId).select('id');
     if (error) return dbFailed(response, error);
-    if (!data?.length) return send(response, 404, { error: 'NOTE_NOT_FOUND' });
+    if (!data?.length) return deny(response, 404, 'NOTE_NOT_FOUND', 'not_owner_or_missing');
     send(response, 200, { id });
     return;
   }
@@ -177,7 +192,7 @@ export async function handleItem(request, response, deps) {
   // owner_id 칸은 수정 대상에 절대 넣지 않습니다.
   for (const key of ['owner_id', 'ownerId', 'userId', 'user_id']) {
     if (input[key] !== undefined && input[key] !== user.userId) {
-      send(response, 403, { error: 'OWNER_CHANGE_FORBIDDEN', message: '메모 소유자는 바꿀 수 없습니다.' });
+      deny(response, 403, 'OWNER_CHANGE_FORBIDDEN', 'owner_change_denied', { message: '메모 소유자는 바꿀 수 없습니다.' });
       return;
     }
   }
@@ -206,6 +221,6 @@ export async function handleItem(request, response, deps) {
     .eq('id', id).eq('owner_id', user.userId)
     .select('id, title, content').maybeSingle();
   if (error) return dbFailed(response, error);
-  if (!data) return send(response, 404, { error: 'NOTE_NOT_FOUND' });
+  if (!data) return deny(response, 404, 'NOTE_NOT_FOUND', 'not_owner_or_missing');
   send(response, 200, toNote(data));
 }

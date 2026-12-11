@@ -1,8 +1,45 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 7단계 「평소와 다른 접속은 다시 확인합니다」
+## 현재 단계: 8단계 「자료마다 갈 수 있는 구역을 나눕니다」
 
-### 지금 작동하는 것
+### 자원 구역과 자원 ID (8단계 제작 1)
+
+| 구역 | 경로 | 자원 ID(`X-Resource-Id` 응답 머리글) | 저장 위치 |
+|---|---|---|---|
+| 내 메모 | `/api/notes`, `/api/notes/:id` | `notes:list`, `note:<id>` | `public.notes`(소유자 `owner_id`) |
+| 반 공지 | `/api/notices`, `/api/notices/:id` | `notices:list`, `notice:<id>` | `public.notices` |
+| 공지 관리(강사) | `/api/admin/notices`, `/api/admin/notices/:id` | `notice:<id>` | `public.instructors`에 있는 사용자만 |
+
+기존 메모 자료·주소와 응답 모양(`{id,title,body}`)은 그대로이고, 화면 메뉴는 바꾸지 않았습니다. 공지·강사 표는 `supabase/step8-zones.sql`로 만듭니다(공개 역할 권한 없음, 서버 함수만 접근).
+
+### 판정기 구역 규칙 (8단계 제작 2)
+
+규칙 순서는 `device_registered` → 구역 규칙 → `step_up_required`입니다. 구역 규칙은 `service`·`method`·정확한 `route` 모양과 실제 `path`(같은 깊이·같은 고정 칸)를 함께 봅니다.
+
+- `zone_notes_item_only`: 메모는 자료 ID 하나를 고르는 `GET·PUT·DELETE /notes/:id`만 허용. ID 없는 목록(`GET /notes`)·추가(`POST /notes`)·더 깊은 기능 경로는 거부. 메모 ID 형식은 좁히지 않습니다(UUID가 아니어도 됨).
+- `zone_notices_read_only`: 반 공지는 `GET /notices`, `GET /notices/:id`만 허용. `POST·PUT·PATCH·DELETE`는 누구에게나 거부. 요청에 역할이 없으므로 강사의 공지 수정은 서버 관리 경로에서 처리합니다.
+- `zone_instructor_denied`: 강사 자료(`instructor`·`materials`·`admin` 등)는 판정기에서 모두 거부.
+- `zone_route_unknown`: 알 수 없는 경로, `route`와 `path`·`method`·`service`가 어긋난 요청, `..` 경로는 거부.
+- 거부 이유 코드는 `route_not_allowed`. 쿼리(`queryLength`·`querySha256`)로 기능을 고르지 않고, 메모 주인 비교는 판정기에 넣지 않습니다.
+- `aleph.config.json`의 `allowedRoutes`에는 판정기가 허용하는 경로만 적었습니다: `GET /api/notes/:id`, `PUT /api/notes/:id`, `DELETE /api/notes/:id`, `GET /api/notices`, `GET /api/notices/:id`. (화면이 쓰는 `GET·POST /api/notes`와 로그인 경로는 서버 함수에 그대로 있지만 판정기 허용 경로는 아닙니다.)
+
+### 자료 API 확인 (8단계 제작 3)
+
+- 메모: 서버가 검증한 사용자 ID와 저장된 `owner_id`를 다시 대조합니다. 남의 메모는 `404 · reason: not_owner_or_missing`, 소유자 변경은 `403 · reason: owner_change_denied`.
+- 반 공지: 로그인한 사람의 읽기만. 공개 경로의 쓰기는 `403 · reason: notice_write_denied`.
+- 공지 관리: 검증된 사용자 ID가 `public.instructors`에 있을 때만 허용, 아니면 `403 · reason: not_instructor`. 화면 메뉴나 요청 본문의 `role`은 믿지 않습니다.
+- 거부 사유는 응답의 `reason`과 서버 로그 한 줄(`api deny: <사유>`)로 남깁니다. 사용자 ID·본문·토큰은 로그에 넣지 않습니다.
+
+### 확인 순서
+
+1. `npm run decider:test`, `npm run fixture:7` → 이전 단계 연습이 모두 통과.
+2. `npm run bundle`의 자기 점검이 로그인 없는 공지·관리 경로 요청 거부와, 로컬 판정기 구역 결과(메모 한 건 allow, 목록 deny, 공지 읽기 allow, 공지 수정 deny, 강사 자료 deny, 알 수 없는 경로 deny)를 기록합니다. A·B 계정 교차 확인은 브라우저에서 직접 합니다.
+
+---
+
+## 7단계 기록 「평소와 다른 접속은 다시 확인합니다」
+
+### 7단계에서 한 것
 
 - `src/decider.mjs` 규칙 순서(`RULE_IDS`: `starter.deny`, `device_registered`, `step_up_required`):
   1. `device_registered`(6단계): `deviceRegistered === true`가 아니면 `deny · device_not_registered`.
@@ -20,7 +57,7 @@
 - 계약에는 엔진이 새 로그인을 검증해 넘기는 `stepUp {verified, authAgeSeconds}`가 있습니다. 판정기는 이 값으로 확인 전에는 `step_up`, 새 로그인 뒤 요청은 다시 판정해 `allow`합니다(가상 요청으로 시험).
 - 배포된 자료실(Vercel 서버 함수)은 판정 엔진을 거치지 않으므로, 다시 로그인 전 실제 자료 차단·새 요청 허용 실측은 **미실행**입니다. 토큰 원문은 요청에 없고 어디에도 기록하지 않습니다.
 
-### 확인 순서
+### 7단계 확인 순서
 
 1. `npm run decider:test` → 등록 기기 정상·미등록 거부·복합 이상 `step_up`·다시 확인 뒤 `allow` 네 줄 모두 `통과`.
 2. `npm run fixture:7` → `정상 사건: allow`, `복합 이상 사건: step_up`.

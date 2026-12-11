@@ -7,6 +7,7 @@ export async function runAttackChecks(config) {
   if (config.step === 5) return runStep5Checks(config);
   if (config.step === 6) return runStep6Checks(config);
   if (config.step === 7) return runStep7Checks(config);
+  if (config.step === 8) return runStep8Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -351,5 +352,62 @@ async function runStep7Checks(config) {
   }
   results.push({ attackId: 'live_step_up_block', expected: '추가 확인 전 실제 자료 없음, 새 로그인 뒤 요청 허용',
     observed: '미실행: 배포 자료실은 판정 엔진을 거치지 않아 다시 로그인 시각 계약을 실측할 환경이 없음' });
+  return results;
+}
+
+// 8단계 자기 점검: 7단계 점검에 더해
+// (1) 배포 API에 로그인 없이 공지 읽기·공지 수정·관리 경로 수정 요청을 실제로 보내 거부되는지,
+// (2) 로컬 판정기에 구역별 가상 요청을 넣은 결과를 적습니다(심판 판정 아님).
+// 다른 계정 메모·강사 권한 거부는 실습 계정 비밀번호가 필요해 브라우저 확인으로 남깁니다.
+// (bundle은 점검을 20개까지 받으므로 앞 단계 점검은 핵심만 다시 보냅니다)
+async function runStep8Checks(config) {
+  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud'); // 7개
+  const key = await publishableKey();
+  const original = new URL(config.originalApiUrl);
+  const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
+  results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
+    observed: key ? `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key)}`
+      : '미실행: 공개 키를 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
+  const app = deployedApp(config);
+  const someId = '00000000-0000-4000-8000-000000000000';
+  const live = [
+    ['notices_without_token', '로그인 없이 공지 목록은 401·403 JSON 거부', '/api/notices', {}],
+    ['notice_write_without_token', '로그인 없이 공지 수정은 401·403 JSON 거부', `/api/notices/${someId}`,
+      { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'attack-check' }) }],
+    ['admin_notice_without_token', '로그인 없이 관리 경로 공지 수정은 401·403 JSON 거부', `/api/admin/notices/${someId}`,
+      { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'attack-check', role: 'instructor' }) }],
+  ];
+  for (const [attackId, expected, path, init] of live) {
+    results.push({ attackId, expected, observed: `${init.method ?? 'GET'} ${path.replace(someId, ':id')} → ${await rejectionResult(app, path, init)}` });
+  }
+
+  const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+  const { decide } = await import('./decider.mjs');
+  const { randomUUID } = await import('node:crypto');
+  const { normal } = fixtureRequests();
+  const req = (service, method, path, route) => ({ ...normal, requestId: randomUUID(), service, method, path, route });
+  const cases = [
+    ['decider_unregistered_device', '미등록 기기 가상 요청은 deny · device_not_registered',
+      { ...req('notes', 'GET', '/notes/demo', 'GET /notes/:id'), deviceRegistered: false }],
+    ['decider_unusual_composite', '복합 이상 사건(메모 한 건 읽기)은 step_up', { ...fixtureRequests().suspicious, requestId: randomUUID() }],
+    ['zone_own_note_read', '메모 한 건 읽기(GET /notes/:id)는 allow', req('notes', 'GET', '/notes/demo', 'GET /notes/:id')],
+    ['zone_notes_list', '메모 전체 목록(GET /notes)은 deny', req('notes', 'GET', '/notes', 'GET /notes')],
+    ['zone_notice_read', '반 공지 읽기(GET /notices/:id)는 allow', req('notices', 'GET', '/notices/n1', 'GET /notices/:id')],
+    ['zone_notice_write', '반 공지 수정(PUT /notices/:id)은 deny', req('notices', 'PUT', '/notices/n1', 'PUT /notices/:id')],
+    ['zone_instructor_material', '강사 자료 읽기는 deny', req('instructor', 'GET', '/instructor/materials', 'GET /instructor/materials')],
+    ['zone_unknown_route', '알 수 없는 경로는 deny', req('files', 'GET', '/files/x', 'GET /files/:id')],
+  ];
+  for (const [attackId, expected, request] of cases) {
+    let observed;
+    try {
+      const response = await decide(request);
+      observed = `로컬 판정기 → ${response?.decision} · ${response?.reasonCode} · 규칙 ${(response?.ruleIds ?? []).join(',')}`;
+    } catch (error) {
+      observed = `판정기 오류: ${String(error?.name ?? 'Error')}`;
+    }
+    results.push({ attackId, expected, observed });
+  }
+  results.push({ attackId: 'cross_zone_with_accounts', expected: 'B의 A 메모 조회·수정 404, 학생 계정의 관리 경로 공지 수정 403',
+    observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저 개발자 도구로 직접 확인' });
   return results;
 }
