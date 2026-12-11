@@ -186,7 +186,7 @@
 ### 5단계에서 한 것
 
 - 브라우저의 메모 읽기·추가·수정·삭제는 모두 Vercel 서버 함수 `/api/notes`, `/api/notes/:id`로만 갑니다. 브라우저 코드가 Supabase 자료(`/rest/v1/...`, `supabase.from(...)`)를 직접 부르는 곳은 없었습니다(5단계 제작 1 점검 결과: 없음).
-- (가점) 로그인·로그아웃도 서버 함수 `POST /api/auth/login`, `POST /api/auth/logout`(`src/auth-api.mjs`)로 옮겨 **화면 코드에 Supabase 주소·공개 키가 하나도 없습니다.** 서버가 공식 SDK(`signInWithPassword`)로 비밀번호를 확인하고 접근 토큰과 만료 시각만 돌려주며(refresh token은 브라우저로 보내지 않음), 화면은 토큰을 그 탭의 `sessionStorage`에만 둡니다. 토큰이 만료되면 다시 로그인합니다.
+- (가점) 로그인·로그아웃도 서버 함수 `POST /api/auth/login`, `POST /api/auth/logout`(`src/auth-api.mjs`)로 옮겨 **화면 코드에 Supabase 주소·공개 키가 하나도 없습니다.** 서버가 공식 SDK(`signInWithPassword`)로 비밀번호를 확인하고 접근 토큰과 만료 시각만 돌려주며(refresh token은 브라우저로 보내지 않음), (11단계부터) 화면은 토큰을 페이지 메모리에만 두고 브라우저 저장소에는 넣지 않습니다. 새로고침하거나 토큰이 만료되면 다시 로그인합니다. 두 주소는 함수 파일 하나(`api/auth/[action].js`)가 처리합니다.
 - 학습용 메모 테이블 `public.notes`에 대한 PUBLIC·anon·authenticated의 직접 권한을 모두 거뒀습니다(`supabase/step5-revoke.sql`). 공개 키나 로그인 사용자 토큰으로 원본 자료 API를 직접 불러도 권한 없음으로 거부됩니다. 서버 함수가 쓰는 service_role 권한만 남깁니다.
 - 서버 함수의 로그인 검사(`src/verify-login.mjs`)와 소유자 검사(`src/notes-api.mjs`), 서버 전용 환경변수(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)는 4단계와 같습니다. RLS와 4단계 정책도 이중 안전장치로 남겨 둡니다.
 - 원본 자료 API 주소(쿼리 없음)는 `aleph.config.json`의 `originalApiUrl`에 적었습니다: `https://ztcigojycauztegwvjfn.supabase.co/rest/v1/notes`.
