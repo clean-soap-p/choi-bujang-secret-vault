@@ -12,15 +12,24 @@
 
 ### 시험 정책 되돌리기 (제작 2)
 
-- `npm run policy -- restore`: 되돌릴 버전(v1)과 바뀔 항목을 먼저 보여 주고 멈춥니다.
-- `npm run policy -- restore --yes`: 바뀐 정책 파일만 검증 사본으로 되돌리고 해시를 다시 확인합니다. 다른 서비스 규칙(`policy-lab/other-service.json`)과 감사 이력(`policy-lab/audit.log`)은 보존하고 감사 이력에 한 줄을 추가합니다. 이어서 되돌린 판정기로 A 메모 한 건 읽기(allow)·B의 전체 목록 우회(deny)·공지 수정(deny)·미등록 기기(deny)를 다시 판정합니다.
+복원은 반드시 아래 순서로만 합니다. **사본을 다시 읽어 검증하지 못하면 복원하지 않습니다.**
+
+1. **사본 다시 읽기·검증**: `npm run policy -- verify`로 검증 사본 `backups/policy/v1/`을 다시 읽어 `manifest.json`의 SHA-256과 하나씩 대조합니다.
+   - 사본(`manifest.json`이나 사본 파일)이 없거나 해시가 하나라도 다르면 **"중단"을 출력하고 종료하며 복원하지 않습니다.** 이때는 사본을 고치거나 다시 만들기 전까지 2~4단계로 넘어가지 않습니다.
+   - `restore`·`restore --yes`도 실행할 때마다 같은 검증을 먼저 다시 하고(`1단계 검증: … 통과`), 실패하면 바로 중단합니다.
+2. **복원할 버전과 변경 범위 확인**: 검증이 통과한 경우에만 `npm run policy -- restore`를 실행합니다. 복원할 버전(`v1`·만든 시각)과 바뀔 파일·줄(`- 지금 줄 / + 검증 사본 줄`)만 보여 주고, 아무것도 바꾸지 않고 멈춥니다.
+3. **사람이 확인**: 보여 준 버전과 바뀔 줄이 의도한 범위(침공으로 바뀐 정책 줄)인지 확인합니다. 범위가 다르면 실행하지 않습니다.
+4. **복원 실행**: 확인한 뒤에만 `npm run policy -- restore --yes`를 실행합니다. 바뀐 정책 파일만 검증 사본으로 되돌리고, 복원한 파일의 해시가 사본과 같은지 다시 확인합니다. 다른 서비스 규칙(`policy-lab/other-service.json`)과 감사 이력(`policy-lab/audit.log`)은 보존하고 감사 이력에 한 줄을 추가합니다.
+5. **다시 시험**: 되돌린 판정기로 A 메모 한 건 읽기(allow)·B의 전체 목록 우회(deny)·공지 수정(deny)·미등록 기기(deny)를 다시 판정합니다. 마지막으로 `npm run policy -- verify`를 한 번 더 실행해 사본이 그대로인지 확인합니다.
+
+실제 운영 정책(`src/`, `aleph.config.json`, Supabase)은 이 도구가 바꾸지 않습니다.
 
 ### 메모 한 건 복구 (제작 3)
 
 - **복원 대상(시험 계정 B의 가상 메모)**: `8136e47d-e231-4a36-8252-dced623bf24a` (제목 「B의 시험 메모」, 소유자 vault-b@example.com).
 - **서비스·경로**: 서비스 `notes`, `POST /api/restore/notes/:id`(= `aleph.config.json`의 `restoreRoute`). 본문은 필요 없고 `Authorization: Bearer <B 토큰>`만 보냅니다.
 - 비공개 사본: `public.note_backups`(메모마다 처음 버전과 내용 해시). 기존 메모는 `supabase/step10-restore.sql`이 사본을 만들고, 새 메모는 `POST /api/notes` 때 서버가 자동으로 사본을 남깁니다. 수정·삭제는 사본을 바꾸지 않습니다.
-- 복구 순서: ① 검증된 사용자 = 사본 소유자일 때만 사본을 다시 읽고 ID·소유자·내용으로 해시를 다시 계산해 대조(다르면 409로 중단) ② 현재 메모가 있으면 소유자가 같은지 확인(다르면 중단), 없으면 같은 ID로 다시 만듦 ③ 복구한 행의 해시가 사본과 같은지 확인 ④ `public.restore_audit`에 한 줄 추가. 다른 메모와 기존 감사 기록은 건드리지 않습니다. 남의 메모는 404(`backup_missing`).
+- 복구 순서: ① 검증된 사용자 = 사본 소유자일 때만 사본을 다시 읽고 ID·소유자·내용으로 해시를 다시 계산해 대조. **사본이 없으면 404(`backup_missing`), 해시가 다르면 409(`backup_hash_mismatch`)로 중단하고 메모를 바꾸지 않습니다** ② 현재 메모가 있으면 소유자가 같은지 확인(다르면 중단), 없으면 같은 ID로 다시 만듦 ③ 복구한 행의 해시가 사본과 같은지 확인 ④ `public.restore_audit`에 한 줄 추가. 다른 메모와 기존 감사 기록은 건드리지 않습니다. 남의 메모는 404(`backup_missing`).
 - 해시 규칙: `sha256(id|owner_id|제목 바이트 수|제목|내용)` — 서버(`src/note-backup.mjs`)와 SQL이 같습니다.
 
 ### 복구 뒤 다시 시험할 순서 (제작 4)
@@ -28,7 +37,7 @@
 실행한 시험만 결과로 적고, 실행하지 않은 시험은 미실행으로 둡니다.
 
 1. 자료: B로 로그인해 복원 대상 메모를 수정(또는 삭제) → 개발자 도구 콘솔에서 `POST /api/restore/notes/<ID>` 호출 → 화면에서 원래 제목·내용으로 돌아왔는지 확인 → SQL로 `note_backups`의 해시와 현재 메모 해시가 같은지(`same_now = true`), `restore_audit`에 한 줄이 늘었는지 확인.
-2. 정책: `npm run policy -- lab` → `diff` → `restore` → `restore --yes` → `verify`.
+2. 정책: `npm run policy -- verify`(사본 재검증, 실패 시 중단) → `lab` → `diff` → `restore`(버전·변경 범위 확인) → `restore --yes` → `verify`.
 3. 1~9단계 정상 요청: A·B 각자 로그인·자기 메모 읽기·추가·수정·삭제, 반 공지 읽기.
 4. 1~9단계 금지 요청: 로그인 없는 `/api/notes`·공지·복구 경로(401), `/data.json`(404), 공개 키로 원본 직접 조회(401), B의 A 메모(404), 학생의 공지 관리(403), `npm run decider:test`·`fixture:7`·`detect:test`.
 5. `npm run bundle` 자기 점검은 위 금지 요청 일부와 정책 사본 해시·판정기 재판정·탐지기 경계를 실제로 다시 보내 기록합니다. B 계정 복구 실측은 비밀번호가 필요해 미실행으로 기록합니다.

@@ -182,12 +182,17 @@ export async function recheckDecider(deciderPath) {
 }
 
 async function restore(confirmed) {
+  // 1) 사본 다시 읽기·검증: 사본이 없거나 해시가 하나라도 다르면 여기서 중단하고 아무것도 복원하지 않습니다.
+  console.log(`1단계 검증: 검증 사본 ${VERSION}을 다시 읽어 해시를 대조합니다.`);
+  const checked = await verifySnapshot();
+  console.log(`  통과: ${checked.manifest.version}(${checked.manifest.createdAt}) 해시 ${checked.manifest.files.length}개 일치`);
+  // 2) 복원할 버전과 바뀔 항목 보여 주기
   const { manifest, texts, changed } = await changes();
-  printPlan(manifest, changed, '복원 계획');
+  printPlan(manifest, changed, '2단계 복원 계획');
   if (!changed.length) return;
   if (!confirmed) {
     console.log('\n위 항목만 검증 사본으로 되돌립니다. 다른 서비스 규칙(other-service.json)과 감사 기록(audit.log)은 그대로 둡니다.');
-    console.log('실행하려면: npm run policy -- restore --yes');
+    console.log('3단계 확인 후 실행: 위 버전과 바뀔 줄이 맞으면 npm run policy -- restore --yes');
     return;
   }
   for (const { file } of changed) {
@@ -199,7 +204,7 @@ async function restore(confirmed) {
     if (sha256(await readText(join(LAB_DIR, file.name))) !== file.sha256) fail(`복원 뒤 해시가 맞지 않습니다: ${file.name}`);
   }
   await appendFile(join(LAB_DIR, 'audit.log'), `${new Date().toISOString()}\trestore\t${manifest.version}\t${changed.map(item => item.file.name).join(',')}\n`, 'utf8');
-  console.log(`\n복원 완료: ${changed.length}개 파일을 ${manifest.version}로 되돌리고 해시를 다시 확인했습니다. 감사 기록에 한 줄을 추가했습니다.`);
+  console.log(`\n4단계 복원 완료: ${changed.length}개 파일을 ${manifest.version}로 되돌리고 복원한 파일의 해시를 다시 확인했습니다. 감사 기록에 한 줄을 추가했습니다.`);
   const preserved = (await readdir(LAB_DIR)).filter(name => ['other-service.json', 'audit.log'].includes(name));
   console.log(`보존 확인: ${preserved.join(', ')}`);
   console.log('복원한 시험 판정기로 대표 요청 다시 판정:');
