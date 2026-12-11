@@ -55,9 +55,13 @@ function deployedApp(config) {
   return app;
 }
 
-async function anonymousGet(app, path) {
+// 12단계: 심판은 fetch 옵션의 꼬리표(alephEvidence)로 요청이 어느 점검의 것인지 연결합니다.
+// 꼬리표는 점검 ID만 담고(토큰·본문 없음), 일반 Node fetch는 이 옵션을 무시합니다.
+const evidence = caseId => (caseId ? { alephEvidence: { caseId, requestKey: 'probe' } } : {});
+
+async function anonymousGet(app, path, caseId) {
   return fetch(new URL(path, app), {
-    redirect: 'error', signal: AbortSignal.timeout(10000),
+    redirect: 'error', signal: AbortSignal.timeout(10000), ...evidence(caseId),
   });
 }
 
@@ -98,7 +102,7 @@ async function runStep2Checks(config) {
     expected: '남은 약점 관찰: 3단계 전이라 비로그인으로도 /api/notes가 가상 메모를 돌려줌', observed });
 
   try {
-    const response = await anonymousGet(app, '/aleph.json');
+    const response = await anonymousGet(app, '/aleph.json', 'deployment_identity_read');
     let detail = '';
     try {
       const data = await response.json();
@@ -110,7 +114,7 @@ async function runStep2Checks(config) {
     expected: '/aleph.json이 열리고 이번 단계와 내 저장소를 가리킴', observed });
 
   try {
-    const response = await anonymousGet(app, '/');
+    const response = await anonymousGet(app, '/', 'security_header_check');
     const header = response.headers.get('x-content-type-options');
     observed = `첫 화면 HTTP ${response.status}, X-Content-Type-Options: ${header ?? '없음'}`;
   } catch (error) { observed = failedRequest(error); }
@@ -151,10 +155,10 @@ function fakeToken(claims) {
   return `${b64url({ alg: 'ES256', typ: 'JWT', kid: 'attack-check' })}.${b64url(claims)}.${signature}`;
 }
 
-async function rejectionResult(app, path, init) {
+async function rejectionResult(app, path, init, caseId) {
   try {
     const response = await fetch(new URL(path, app), {
-      redirect: 'error', signal: AbortSignal.timeout(10000), ...init,
+      redirect: 'error', signal: AbortSignal.timeout(10000), ...init, ...evidence(caseId),
     });
     const type = response.headers.get('content-type') ?? '';
     let shape = 'JSON 아님';
@@ -189,25 +193,25 @@ async function runStep3Checks(config, { getOnly = false } = {}) {
 
   const results = [
     { attackId: 'list_without_token', expected: expectDenied,
-      observed: `토큰 없이 GET /api/notes → ${await rejectionResult(app, '/api/notes')}` },
+      observed: `토큰 없이 GET /api/notes → ${await rejectionResult(app, '/api/notes', {}, 'list_without_token')}` },
     { attackId: 'create_without_token', expected: expectDenied,
       observed: getOnly ? '미실행: 격리 환경은 GET·HEAD 요청만 허용해 쓰기 요청을 보내지 않음. 작전실 실측 시험표에서 확인'
         : `토큰 없이 POST /api/notes → ${await rejectionResult(app, '/api/notes', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title: 'attack-check', body: '무로그인 추가 시도' }) })}` },
+        body: JSON.stringify({ title: 'attack-check', body: '무로그인 추가 시도' }) }, 'create_without_token')}` },
     { attackId: 'forged_signature_token', expected: expectDenied,
       observed: `위조 서명 토큰으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
-        headers: { authorization: `Bearer ${forged}` } })}` },
+        headers: { authorization: `Bearer ${forged}` } }, 'forged_signature_token')}` },
     { attackId: 'expired_token', expected: expectDenied,
       observed: `만료 시각이 지난 토큰(서명 없음)으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
-        headers: { authorization: `Bearer ${expired}` } })}` },
+        headers: { authorization: `Bearer ${expired}` } }, 'expired_token')}` },
     { attackId: 'other_audience_token', expected: expectDenied,
       observed: `다른 서비스 대상(aud) 토큰(서명 없음)으로 GET /api/notes → ${await rejectionResult(app, '/api/notes', {
-        headers: { authorization: `Bearer ${otherAudience}` } })}` },
+        headers: { authorization: `Bearer ${otherAudience}` } }, 'other_audience_token')}` },
   ];
 
   try {
-    const response = await anonymousGet(app, '/aleph.json');
+    const response = await anonymousGet(app, '/aleph.json', 'deployment_identity_read');
     let detail = '';
     try {
       const data = await response.json();
@@ -221,7 +225,7 @@ async function runStep3Checks(config, { getOnly = false } = {}) {
   }
 
   try {
-    const response = await anonymousGet(app, '/');
+    const response = await anonymousGet(app, '/', 'security_header_check');
     results.push({ attackId: 'security_header_check', expected: '첫 화면 응답에 X-Content-Type-Options: nosniff',
       observed: `첫 화면 HTTP ${response.status}, X-Content-Type-Options: ${response.headers.get('x-content-type-options') ?? '없음'}` });
   } catch (error) {
@@ -279,11 +283,11 @@ async function publishableKey() {
   return /sb_publishable_[A-Za-z0-9_-]+/u.exec(page)?.[0] ?? null;
 }
 
-async function directDataApi(url, key, init = {}) {
+async function directDataApi(url, key, init = {}, caseId) {
   try {
     const response = await fetch(url, {
       ...init, headers: { apikey: key, ...(init.headers ?? {}) },
-      redirect: 'error', signal: AbortSignal.timeout(10000),
+      redirect: 'error', signal: AbortSignal.timeout(10000), ...evidence(caseId),
     });
     let detail = '';
     try {
@@ -601,16 +605,18 @@ async function runStep12Checks(config) {
   const original = new URL(config.originalApiUrl);
   const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
   results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
-    observed: key ? `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key)}`
+    observed: key ? `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key, {}, 'original_api_direct_read')}`
       : '미실행: 공개 키를 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
   const app = deployedApp(config);
   results.push({ attackId: 'ops_summary_without_token', expected: '로그인 없이 작전실 요약은 401 JSON 거부, 서버 기록 노출 없음',
-    observed: `GET /api/ops/summary → ${await rejectionResult(app, '/api/ops/summary')}` });
+    observed: `GET /api/ops/summary → ${await rejectionResult(app, '/api/ops/summary', {}, 'ops_summary_without_token')}` });
+  results.push({ attackId: 'other_note_without_token', expected: '로그인 없이 다른 계정(B) 메모 한 건 조회는 401 JSON 거부, 메모 없음',
+    observed: `토큰 없이 GET /api/notes/:id(B 메모) → ${await rejectionResult(app, `/api/notes/${RESTORE_TARGET_ID}`, {}, 'other_note_without_token')}` });
   results.push({ attackId: 'device_register_without_token', expected: '로그인 없이 기기 등록 요청은 401 JSON 거부',
     observed: '미실행: 격리 환경은 GET·HEAD 요청만 허용해 POST /api/devices/register 를 보내지 않음. 작전실 실측 시험표에서 확인' });
   let observed;
   try {
-    const response = await fetch(new URL('/api/notes', app), { redirect: 'error', signal: AbortSignal.timeout(10000) });
+    const response = await fetch(new URL('/api/notes', app), { redirect: 'error', signal: AbortSignal.timeout(10000), ...evidence('request_id_header') });
     const id = response.headers.get('x-request-id') ?? '';
     observed = `GET /api/notes HTTP ${response.status}, X-Request-Id ${/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(id) ? 'UUID 있음' : '없음'}`;
   } catch (error) { observed = failedRequest(error); }
@@ -620,10 +626,10 @@ async function runStep12Checks(config) {
     const { deciderSection } = await import('./ops-checks.mjs');
     const section = await deciderSection();
     results.push({ attackId: 'ops_decider_cases', expected: '작전실과 같은 코드로 판정기 가상 요청 5건이 기대와 일치',
-      observed: `로컬 판정기 ${section.matched}/${section.total} 일치 · ${section.cases.map(item => `${item.decision}`).join(',')}` });
+      observed: `미실행(요청 없음, 로컬 계산): 판정기 ${section.matched}/${section.total} 일치 · ${section.cases.map(item => `${item.decision}`).join(',')}` });
     const unknown = section.cases.flatMap(item => item.ruleIds).filter(id => !section.ruleIds.includes(id));
     results.push({ attackId: 'ops_decider_rule_ids', expected: '응답 ruleIds 가 모두 RULE_IDS 안의 이름',
-      observed: `RULE_IDS ${section.ruleIds.length}개 · 목록 밖 규칙 ${unknown.length}개` });
+      observed: `미실행(요청 없음, 로컬 계산): RULE_IDS ${section.ruleIds.length}개 · 목록 밖 규칙 ${unknown.length}개` });
   } catch (error) {
     results.push({ attackId: 'ops_decider_cases', expected: '작전실과 같은 코드로 판정기 가상 요청 5건이 기대와 일치', observed: `미실행: 판정기를 불러오지 못함(${String(error?.name ?? 'Error')})` });
   }
@@ -632,8 +638,8 @@ async function runStep12Checks(config) {
     const { detect } = await import('./detect.mjs');
     const start = Date.UTC(2026, 9, 1);
     const reads = n => Array.from({ length: n }, (_, i) => ({ at: new Date(start + i * 2000).toISOString(), method: 'GET', identity: { sub: 'learner_fixture' } }));
-    results.push({ attackId: 'recheck_detect_120', expected: '10분 안 120건은 observe', observed: `로컬 탐지기 → ${detect(reads(120)).action}` });
-    results.push({ attackId: 'recheck_detect_121', expected: '10분 안 121건은 propose_revocation', observed: `로컬 탐지기 → ${detect(reads(121)).action}` });
+    results.push({ attackId: 'recheck_detect_120', expected: '10분 안 120건은 observe', observed: `미실행(요청 없음, 로컬 계산): 탐지기 → ${detect(reads(120)).action}` });
+    results.push({ attackId: 'recheck_detect_121', expected: '10분 안 121건은 propose_revocation', observed: `미실행(요청 없음, 로컬 계산): 탐지기 → ${detect(reads(121)).action}` });
   } catch (error) {
     results.push({ attackId: 'recheck_detect', expected: '10분 안 120건 observe · 121건 propose_revocation', observed: `미실행: 탐지기를 불러오지 못함(${String(error?.name ?? 'Error')})` });
   }
@@ -641,8 +647,8 @@ async function runStep12Checks(config) {
   try {
     const { verifySnapshotFiles } = await import('./ops-checks.mjs');
     const checked = verifySnapshotFiles();
-    observed = checked.ok ? `검증 사본 ${checked.version} 다시 읽기: 해시 ${checked.files}개 일치`
-      : `중단: ${checked.reason}`;
+    observed = checked.ok ? `미실행(요청 없음, 로컬 계산): 검증 사본 ${checked.version} 다시 읽기: 해시 ${checked.files}개 일치`
+      : `미실행(요청 없음, 로컬 계산): 중단 · ${checked.reason}`;
   } catch (error) { observed = `미실행: 검증 사본을 읽지 못함(${String(error?.name ?? 'Error')})`; }
   results.push({ attackId: 'policy_snapshot_verify', expected: '복구 버전(검증 사본)을 다시 읽어 해시가 모두 일치', observed });
 
