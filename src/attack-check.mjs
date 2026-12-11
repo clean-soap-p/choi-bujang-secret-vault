@@ -8,6 +8,7 @@ export async function runAttackChecks(config) {
   if (config.step === 6) return runStep6Checks(config);
   if (config.step === 7) return runStep7Checks(config);
   if (config.step === 8) return runStep8Checks(config);
+  if (config.step === 9) return runStep9Checks(config);
   if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
@@ -409,5 +410,53 @@ async function runStep8Checks(config) {
   }
   results.push({ attackId: 'cross_zone_with_accounts', expected: 'B의 A 메모 조회·수정 404, 학생 계정의 관리 경로 공지 수정 403',
     observed: '미실행: 실습 계정 비밀번호가 필요해 자동 점검하지 않음. 브라우저 개발자 도구로 직접 확인' });
+  return results;
+}
+
+// 9단계 자기 점검(20개 이내): 배포 핵심 거부 점검 + 판정기 대표 사례 + 탐지기 연습 사건 6묶음.
+// 탐지기는 회수를 "제안"만 하고, 실제 회수 집행·재접속 차단은 운영 엔진 연결이 없어 미실행으로 남깁니다.
+async function runStep9Checks(config) {
+  const results = (await runStep3Checks(config)).filter(item => item.attackId !== 'login_a_crud'); // 7개
+  const key = await publishableKey();
+  const original = new URL(config.originalApiUrl);
+  const readUrl = new URL(original); readUrl.search = '?select=id&limit=5';
+  results.push({ attackId: 'original_api_direct_read', expected: '공개 키로 원본 직접 조회 시 401·403 거부 또는 0건',
+    observed: key ? `공개 키로 GET ${original.pathname} → ${await directDataApi(readUrl, key)}`
+      : '미실행: 공개 키를 SUPABASE_PUBLISHABLE_KEY 환경변수에서 찾지 못함' });
+
+  const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+  const { decide } = await import('./decider.mjs');
+  const { randomUUID } = await import('node:crypto');
+  const { normal, suspicious } = fixtureRequests();
+  const deciderCases = [
+    ['decider_unregistered_device', '미등록 기기 가상 요청은 deny · device_not_registered', { ...normal, requestId: randomUUID(), deviceRegistered: false }],
+    ['decider_unusual_composite', '복합 이상 사건은 step_up', { ...suspicious, requestId: randomUUID() }],
+    ['zone_notes_list', '메모 전체 목록(GET /notes)은 deny', { ...normal, requestId: randomUUID(), path: '/notes', route: 'GET /notes' }],
+  ];
+  for (const [attackId, expected, request] of deciderCases) {
+    let observed;
+    try {
+      const response = await decide(request);
+      observed = `로컬 판정기 → ${response?.decision} · ${response?.reasonCode} · 규칙 ${(response?.ruleIds ?? []).join(',')}`;
+    } catch (error) { observed = `판정기 오류: ${String(error?.name ?? 'Error')}`; }
+    results.push({ attackId, expected, observed });
+  }
+
+  const { checkDetection } = await import('../scripts/detect-test.mjs');
+  const { detect } = await import('./detect.mjs');
+  const ids = ['detect_normal_30', 'detect_exact_120', 'detect_burst_121', 'detect_burst_200', 'detect_two_users_100', 'detect_spread_200'];
+  const expectations = ['observe', 'observe', 'propose_revocation', 'propose_revocation', 'observe', 'observe'];
+  try {
+    const checks = await checkDetection(detect);
+    checks.forEach((item, index) => results.push({
+      attackId: ids[index] ?? `detect_case_${index + 1}`,
+      expected: `${item.name} → ${expectations[index] ?? '계약대로'}`,
+      observed: `로컬 탐지기 연습 ${item.passed ? '통과' : '불일치'}`,
+    }));
+  } catch (error) {
+    results.push({ attackId: 'detect_practice', expected: '탐지기 연습 사건 6묶음이 계약대로', observed: `탐지기 오류: ${String(error?.message ?? error).slice(0, 120)}` });
+  }
+  results.push({ attackId: 'live_revocation', expected: '회수 제안 뒤 같은 신원·남은 세션의 재요청 거부',
+    observed: '미실행: 회수 제안 집행은 운영 반 엔진 경로로 별도 연결·시험해야 하며 학생 자료실에는 연결되지 않음' });
   return results;
 }
