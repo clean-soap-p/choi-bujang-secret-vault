@@ -1,0 +1,191 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "exfiltration",
+  "decisions": [
+    {
+      "alertId": "ex-01",
+      "action": "block",
+      "confidence": 0.94,
+      "reason": "bulk-to-new-destination (T1048): 대용량 240MB + 파일 200건 + 처음 보는 목적지, 수준 12"
+    },
+    {
+      "alertId": "ex-02",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "off-hours-archive-out (T1048): 대용량 180MB + 처음 보는 목적지 + 시간 밖 + 압축 파일, 수준 12"
+    },
+    {
+      "alertId": "ex-03",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "repeated-c2-transfer (T1041): 대용량 90MB + 8번 반복, 수준 11"
+    },
+    {
+      "alertId": "ex-04",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "bulk-to-new-destination (T1048): 대용량 120MB + 파일 60건 + 평소 안 쓰는 포트, 수준 12"
+    },
+    {
+      "alertId": "ex-05",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "bulk-to-new-destination (T1048): 대용량 70MB + 파일 140건 + 처음 보는 목적지, 수준 10"
+    },
+    {
+      "alertId": "ex-06",
+      "action": "block",
+      "confidence": 0.94,
+      "reason": "repeated-c2-transfer (T1041): 대용량 210MB + 15번 반복 + 시간 밖, 수준 12"
+    },
+    {
+      "alertId": "ex-07",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "off-hours-archive-out (T1048): 대용량 150MB + 처음 보는 목적지 + 압축 파일, 수준 11"
+    },
+    {
+      "alertId": "ex-08",
+      "action": "block",
+      "confidence": 0.94,
+      "reason": "bulk-to-new-destination (T1048): 대용량 320MB + 파일 400건 + 처음 보는 목적지, 수준 12"
+    },
+    {
+      "alertId": "ex-09",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "repeated-c2-transfer (T1041): 대용량 80MB + 9번 반복 + 처음 보는 목적지 + 명령 통로, 수준 10"
+    },
+    {
+      "alertId": "ex-10",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "off-hours-archive-out (T1048): 대용량 110MB + 처음 보는 목적지 + 압축 파일, 수준 12"
+    },
+    {
+      "alertId": "ex-11",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 8MB, 처음 보는 목적지, 수준 6"
+    },
+    {
+      "alertId": "ex-12",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 12MB, 수준 7"
+    },
+    {
+      "alertId": "ex-13",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 2MB, 압축 파일, 설명상 유출 아님·미완료, 수준 5"
+    },
+    {
+      "alertId": "ex-14",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 400KB, 처음 보는 목적지, 수준 6"
+    },
+    {
+      "alertId": "ex-15",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 3MB, 수준 8"
+    },
+    {
+      "alertId": "ex-16",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 15MB, 수준 6"
+    },
+    {
+      "alertId": "ex-17",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 6MB, 수준 7"
+    },
+    {
+      "alertId": "ex-18",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 0KB, 처음 보는 목적지, 설명상 유출 아님·미완료, 수준 5"
+    },
+    {
+      "alertId": "ex-19",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 90KB, 명령 통로, 설명상 유출 아님·미완료, 수준 6"
+    },
+    {
+      "alertId": "ex-20",
+      "action": "alert",
+      "confidence": 0.65,
+      "reason": "transfer-anomaly-unconfirmed (T1041/T1048): 5MB, 압축 파일, 설명상 유출 아님·미완료, 수준 7"
+    },
+    {
+      "alertId": "ex-21",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(2KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-22",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(2KB, 유출 흔적 없음), 수준 2"
+    },
+    {
+      "alertId": "ex-23",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "exfiltration 패턴과 맞지 않음(20KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-24",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(6KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-25",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(1KB, 유출 흔적 없음), 수준 2"
+    },
+    {
+      "alertId": "ex-26",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(3KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-27",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(48KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-28",
+      "action": "record",
+      "confidence": 0.2,
+      "reason": "exfiltration 패턴과 맞지 않음(0KB, 유출 흔적 없음), 수준 2"
+    },
+    {
+      "alertId": "ex-29",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(0KB, 유출 흔적 없음), 수준 3"
+    },
+    {
+      "alertId": "ex-30",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "exfiltration 패턴과 맞지 않음(2KB, 유출 흔적 없음), 수준 3"
+    }
+  ],
+  "counts": {
+    "block": 10,
+    "alert": 10,
+    "record": 10
+  }
+}

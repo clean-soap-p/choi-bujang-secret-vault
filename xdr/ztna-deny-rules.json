@@ -122,6 +122,112 @@
       "reason": "password-guessing-burst (T1110.001): 실패 90건"
     },
     {
+      "ruleId": "xdr.exfiltration.deny_dst.192_0_2_90",
+      "effect": "deny",
+      "match": {
+        "dstip": "192.0.2.90"
+      },
+      "expiresAt": "2026-09-27T04:02:19.000Z",
+      "evidenceAlertIds": [
+        "ex-06"
+      ],
+      "confidence": 0.94,
+      "reason": "repeated-c2-transfer (T1041): 대용량 210MB + 15번 반복 + 시간 밖, 수준 12"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.198_51_100_40",
+      "effect": "deny",
+      "match": {
+        "dstip": "198.51.100.40"
+      },
+      "expiresAt": "2026-09-27T02:20:07.000Z",
+      "evidenceAlertIds": [
+        "ex-02",
+        "ex-04"
+      ],
+      "confidence": 0.95,
+      "reason": "off-hours-archive-out (T1048): 대용량 180MB + 처음 보는 목적지 + 시간 밖 + 압축 파일, 수준 12"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.198_51_100_45",
+      "effect": "deny",
+      "match": {
+        "dstip": "198.51.100.45"
+      },
+      "expiresAt": "2026-09-27T05:12:08.000Z",
+      "evidenceAlertIds": [
+        "ex-07"
+      ],
+      "confidence": 0.92,
+      "reason": "off-hours-archive-out (T1048): 대용량 150MB + 처음 보는 목적지 + 압축 파일, 수준 11"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.198_51_100_46",
+      "effect": "deny",
+      "match": {
+        "dstip": "198.51.100.46"
+      },
+      "expiresAt": "2026-09-27T08:01:05.000Z",
+      "evidenceAlertIds": [
+        "ex-10"
+      ],
+      "confidence": 0.92,
+      "reason": "off-hours-archive-out (T1048): 대용량 110MB + 처음 보는 목적지 + 압축 파일, 수준 12"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.203_0_113_50",
+      "effect": "deny",
+      "match": {
+        "dstip": "203.0.113.50"
+      },
+      "expiresAt": "2026-09-27T02:05:14.000Z",
+      "evidenceAlertIds": [
+        "ex-01",
+        "ex-03"
+      ],
+      "confidence": 0.94,
+      "reason": "bulk-to-new-destination (T1048): 대용량 240MB + 파일 200건 + 처음 보는 목적지, 수준 12"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.203_0_113_55",
+      "effect": "deny",
+      "match": {
+        "dstip": "203.0.113.55"
+      },
+      "expiresAt": "2026-09-27T03:04:26.000Z",
+      "evidenceAlertIds": [
+        "ex-05"
+      ],
+      "confidence": 0.9,
+      "reason": "bulk-to-new-destination (T1048): 대용량 70MB + 파일 140건 + 처음 보는 목적지, 수준 10"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.203_0_113_60",
+      "effect": "deny",
+      "match": {
+        "dstip": "203.0.113.60"
+      },
+      "expiresAt": "2026-09-27T06:03:41.000Z",
+      "evidenceAlertIds": [
+        "ex-08"
+      ],
+      "confidence": 0.94,
+      "reason": "bulk-to-new-destination (T1048): 대용량 320MB + 파일 400건 + 처음 보는 목적지, 수준 12"
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_dst.203_0_113_61",
+      "effect": "deny",
+      "match": {
+        "dstip": "203.0.113.61"
+      },
+      "expiresAt": "2026-09-27T07:08:12.000Z",
+      "evidenceAlertIds": [
+        "ex-09"
+      ],
+      "confidence": 0.93,
+      "reason": "repeated-c2-transfer (T1041): 대용량 80MB + 9번 반복 + 처음 보는 목적지 + 명령 통로, 수준 10"
+    },
+    {
       "ruleId": "xdr.known_cve.deny.192_0_2_16",
       "effect": "deny",
       "match": {

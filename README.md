@@ -301,6 +301,14 @@
 - `xdr/privilege/respond.mjs`: `block`만 그 계정의 세션을 거두는 `xdr.privilege.revoke.<계정>.<주소>` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다. 회수 단위는 "계정 + 주소"라서 같은 계정의 평소 주소 정상 로그인(예: user01)과 수업용 관리 계정의 평소 활동은 막지 않습니다. 다른 모듈 규칙과 판정기 기존 규칙은 그대로 둡니다.
 - 결과(`npm run xdr:run -- privilege`): block 9 · alert 8 · record 9, 정상 이벤트 차단 0건. `node xdr/privilege/respond.mjs`로 다시 흘려 보면 명확한 공격 9건만 막히고(세션 회수 규칙 8개, 같은 계정·주소 2건은 한 규칙) 17건은 통과합니다.
 
+### 보너스 xdr-06 「자료 빼돌리기를 잡아 냅니다」
+
+- `xdr/exfiltration/read-alerts.mjs`(확인용): 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑습니다(비밀값처럼 보이는 값은 가림). 경보 30건 · 뽑은 줄 30줄.
+- `xdr/exfiltration/patterns.json`: 근거 MITRE ATT&CK T1041(명령 통로로 유출) · T1048(다른 프로토콜로 유출) · T1560(자료 압축). 처음 보는 목적지로 대용량, 시간 밖·압축 파일 반출, 같은 목적지 반복·명령 통로 대용량 → 차단 / 50MB 미만·한 번의 이상치·실패·아직 전송 전 → 알림. 패턴마다 근거 한 줄.
+- `xdr/exfiltration/decide.mjs`: 패턴 상수 + `decide(alert)`. `import` 없이, 파일 입출력·네트워크 없이 계산합니다. 전송량 50MB 이상이고 다른 유출 흔적(처음 보는 목적지, 파일 50건 이상, 5번 이상 반복, 시간 밖, 압축 파일, 평소 안 쓰는 포트, 명령 통로)이 하나 이상이며 설명이 유출을 부정하지 않을 때만 `block`. 평소 목적지·수업 자료 주소로 가는 작은 전송은 `record`.
+- `xdr/exfiltration/respond.mjs`: `block`만 자료가 나간 **목적지**를 막는 `xdr.exfiltration.deny_dst.*` 거부 규칙(근거 경보 시각 + 60분 만료, 근거 경보 번호)으로 넣고, `block`·`alert`는 `xdr/alerts.log`에 쌓습니다. 보낸 계정·PC 는 막지 않고, 정상·애매 경보의 목적지(자료실·수업 자료 주소)는 보호하며, 다른 모듈 규칙과 판정기 기존 규칙은 그대로 둡니다.
+- 결과(`npm run xdr:run -- exfiltration`): block 10 · alert 10 · record 10, 정상 이벤트 차단 0건. `node xdr/exfiltration/respond.mjs`로 다시 흘려 보면 명확한 유출 10건만 막히고(목적지 차단 규칙 8개, 같은 목적지 2쌍은 한 규칙) 20건은 통과합니다.
+
 ---
 
 ## 4단계 기록 「로그인해도 내 자료만 보이게 합니다」

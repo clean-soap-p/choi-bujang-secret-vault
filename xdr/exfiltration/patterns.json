@@ -1,0 +1,35 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "exfiltration",
+  "source": "MITRE ATT&CK T1041 Exfiltration Over C2 Channel (https://attack.mitre.org/techniques/T1041/) · T1048 Exfiltration Over Alternative Protocol (https://attack.mitre.org/techniques/T1048/) · T1560 Archive Collected Data (https://attack.mitre.org/techniques/T1560/)",
+  "patterns": [
+    {
+      "name": "bulk-to-new-destination",
+      "technique": "T1048",
+      "action": "block",
+      "find": { "volume": "전송량 50MB 이상", "signals": "처음 보는·외부 목적지 | 파일 50건 이상 한 번에 | 평소 쓰지 않던 포트 중 하나 이상" },
+      "basis": "T1048: 공격자는 평소 쓰지 않는 경로·목적지로 모은 자료를 한꺼번에 내보내며, 처음 보는 목적지로 가는 대용량 전송은 정상 업무 전송과 구별되는 유출 형태다."
+    },
+    {
+      "name": "off-hours-archive-out",
+      "technique": "T1048",
+      "action": "block",
+      "find": { "volume": "전송량 50MB 이상", "signals": "업무·수업 시간 밖 | 압축 파일 반출 중 하나 이상 + 처음 보는 목적지 또는 반복" },
+      "basis": "T1560·T1048: 자료를 압축해 묶은 뒤 감시가 느슨한 시간에 바깥으로 보내는 것은 대표적인 유출 준비·실행 순서다."
+    },
+    {
+      "name": "repeated-c2-transfer",
+      "technique": "T1041",
+      "action": "block",
+      "find": { "volume": "전송량 50MB 이상", "signals": "같은 목적지로 5번 이상 반복 | 명령 통로로 큰 파일 전송" },
+      "basis": "T1041: 공격자는 이미 열어 둔 명령·제어 통로로 자료를 나눠 반복 전송하며, 같은 목적지로의 대용량 반복은 그 흔적이다."
+    },
+    {
+      "name": "transfer-anomaly-unconfirmed",
+      "technique": "T1041/T1048",
+      "action": "alert",
+      "find": { "volume": "전송량 50MB 미만", "signals": "평소와 다른 주소·한 번 늘어난 전송량·작은 파일·실패한 전송·전송 전 압축처럼 흔적이 하나뿐이거나 정상일 수 있음" },
+      "basis": "T1041·T1048 탐지(DS0029 네트워크 트래픽): 작은 전송이나 한 번의 이상치는 정상 백업·수업 자료 전송과 구별되지 않아 막지 않고 알림으로만 남긴다."
+    }
+  ]
+}
