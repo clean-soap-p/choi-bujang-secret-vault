@@ -1,6 +1,64 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 11단계 「나만의 접속 앱을 완성합니다」
+## 현재 단계: 12단계 「탈환 작전실을 완성합니다」
+
+### 탈환 작전실 화면 (제작 1)
+
+- 로그인하고 **서버가 승인한 기기**로 자료실을 열면 메모 아래에 「탈환 작전실」이 나옵니다. 화면은 `GET /api/ops/summary`(`src/ops-api.mjs`, 로그인 + 승인된 기기 서명 필요)의 응답만 그립니다. 화면의 성공 문구는 통과 근거로 쓰지 않습니다.
+- 묶음마다 서버가 붙인 `state`를 그대로 표시합니다. **실측**은 이 요청에서 서버가 실제로 읽거나 실행한 값이고, **미실행**은 이 자료실에서 실행하지 않은 항목(이유 함께 표시)입니다.
+  - **판정기 규칙**: 서버 함수가 지금 `src/decider.mjs`를 가상 요청 5건(본인 메모 읽기 allow, 메모 전체 목록 deny, 반 공지 수정 deny, 미등록 기기 deny, 복합 이상 접속 step_up)으로 실행한 결과와 `RULE_IDS` 7개. 심판 판정이 아닙니다.
+  - **탐지 사건**: 보호 API가 응답할 때마다 남기는 서버 기록 `public.ops_events`(`supabase/step12-ops.sql`) 가운데 내 계정의 최근 24시간 기록 수·허용/거부 수·사유별 수. 최근 10분 메모 조회 기록을 `src/detect.mjs`에 넣은 판정(observe / propose_revocation). 로그인 없는 거부 수(전체, 최근 10분)도 함께 보여 줍니다.
+  - **회수 상태**: 서버 기기 표 `public.devices`의 내 기기 승인·대기·만료·취소 수. 기기 ID는 앞뒤 4자리만 보입니다. 탐지기의 회수 제안을 **신원 회수로 집행하는 것은 ALEPH SDP 엔진 경로라 이 자료실에서는 미실행**으로 표시합니다.
+  - **복구 버전**: 배포 함수가 검증 사본 `backups/policy/v1/manifest.json`의 해시와 지금 배포된 판정기·허용 경로를 대조한 결과, 내 메모 사본 수(`note_backups`), 복구 감사 기록(`restore_audit`, 메모 ID는 가림). DB 정책 SQL 4개는 배포 함수에 없어서 미실행(내 PC에서 `npm run policy -- verify`).
+  - **총공세 41종**: 심판이 실행하는 시험이라 항상 **미실행**. 통과로 표시하지 않습니다.
+- 최근 서버 기록 40건(시각·메서드·경로 모양·응답 코드·사유 코드·요청 ID)을 가린 표로 보여 줍니다. 서버 기록과 응답에는 메모 제목·본문, 토큰, 서명, 이메일을 넣지 않습니다.
+- 모든 보호 API 응답에 요청 ID 머리글 `X-Request-Id`를 붙이고 같은 ID로 `ops_events` 한 줄을 남깁니다(`src/ops-log.mjs`). 그래서 화면의 수치·요청 ID를 서버 기록과 그대로 대조할 수 있습니다.
+- Vercel 무료 요금제의 서버 함수 12개 제한 때문에 기기 API 두 개를 `api/devices/[view].js` 하나로 합쳤습니다. 기기 등록 주소는 `POST /api/devices/register`로 바뀌었고, 상태 확인 `GET /api/devices/status`는 그대로입니다.
+
+### 1~11단계 실측 시험표 (제작 2)
+
+1. 작전실에서 「1~11단계 실측 시험 실행」을 누릅니다(A 계정 · 승인된 기기 기준).
+2. 화면이 실제 API에 정상 요청 9건과 금지 요청 13건을 보냅니다. 시험용 가상 메모 하나를 추가 → 읽기 → 수정 → 첫 버전으로 복구 → 삭제하므로 기존 메모는 바뀌지 않습니다.
+   - 정상(허용되어야 함): 내 메모 목록, 메모 추가·읽기·수정·삭제, 내 메모 복구, 반 공지 목록, 기기 승인 상태, 재전송 시험용 첫 요청.
+   - 금지(거부되어야 함): 로그인 없음, 위조 토큰, 다른 계정(B) 메모 읽기, 본문으로 소유자 바꾸기, 반 공지 수정, 강사 전용 공지 추가, 기기 서명 없음, 서명 뒤 경로 변경, 서명 뒤 본문 변경, 같은 서명 재전송, 10분 전 서명, 로그인 없는 복구, 삭제한 메모 다시 읽기.
+3. 표의 줄마다 단계 · 정상/금지 · 기대 결과 · **실제 API 결과(HTTP 코드 · 오류 코드 · 사유 코드)** · 일치 여부 · **요청 ID(응답 머리글)** · 확인 시각 · 서버 기록 대조를 적습니다. 시험이 끝나면 작전실 요약을 다시 불러와서 같은 요청 ID가 서버 기록에 있는지 「서버 기록」 칸에 표시합니다. 로그인 없는 거부는 사용자 기록이 아니라 「로그인 없는 거부 수」에 들어갑니다.
+4. 이 화면에서 보내지 않은 시험은 **미실행**으로 남기고 통과로 세지 않습니다: B 계정에서의 교차 수정·삭제, 공개 키로 원본 직접 조회(내 PC `npm run bundle`에서 실행), 121건 폭주 조회, 회수된 신원 재전송(엔진 경로), **총공세 41종(심판 실행)**.
+5. 「시험표 복사(탭 구분)」로 표를 복사해 엑셀이나 메모장에 붙여 증적으로 남깁니다.
+6. 서버 기록 대조 SQL(SQL Editor 새 탭, 화면 숫자와 비교): `select status >= 400 as denied, reason, count(*) from public.ops_events where owner_id = (select id from auth.users where email = 'vault-a@example.com') and at > now() - interval '24 hours' group by 1, 2 order by 3 desc;`
+
+### 구성 요소별 설치·실행·중지·복구 안내 (제작 3)
+
+**기준 커밋**: 11단계 마지막 커밋 `57c1442`(Vercel Ready 확인)에서 이어 만든 「12단계 저장점」입니다. 제출 묶음의 `commit` 값이 심판이 검사한 커밋이고, 아래 안내는 그 커밋의 파일을 기준으로 합니다.
+
+**출처 구분**
+
+| 구분 | 내용 |
+|---|---|
+| 제공 엔진 (ALEPH SDP 엔진 사용) | 반 운영 엔진이 신원·기기·경로를 확인한 뒤 학생 판정기 `decide(request)`를 `aleph.decision.v1` 계약으로 부르고, 사건 전달·회수 제안 집행·심판 총공세를 맡습니다. 학생 저장소에는 엔진 코드가 없습니다. 계약 문서 `docs/DECIDER_REQUEST.md`·`docs/DETECT_EVENTS.md`도 제공 자료입니다. |
+| 제공 시작 틀 | `src/verify-login.mjs`(로그인 토큰 검증, 수정 안 함), `scripts/bundle.mjs`·`decider-test.mjs`·`detect-test.mjs`·`fixture-7.mjs`·`xdr-run.mjs`, `package/`, `api/ai.js`·`api/threat-intel.js`(미구현 뼈대). `scripts/build-public.mjs`·`deployment-identity.mjs`는 단계 범위만 고쳤습니다. |
+| 학생 작업 | 판정기 규칙 `src/decider.mjs`, 탐지 규칙 `src/detect.mjs`, 접속 앱(`public/` 화면·설치형 웹앱, `src/device-auth.mjs`, `src/devices-api.mjs`), 자료실 API(`src/notes-api.mjs`·`notices-api.mjs`·`restore-api.mjs`·`note-backup.mjs`·`auth-api.mjs`·`ops-api.mjs`·`ops-log.mjs`, `api/` 함수 파일), DB 정책 SQL `supabase/step*.sql`, 정책 백업 도구 `scripts/policy-backup.mjs`와 사본 `backups/policy/v1/`, 자기 점검 `src/attack-check.mjs`, XDR 모듈 `xdr/`. |
+
+**비밀값**: 환경변수는 이름만 적습니다. Vercel(Production)에 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`(서버 전용 키), 내 PC 자기 점검에만 `SUPABASE_PUBLISHABLE_KEY`(공개 키). 값은 Vercel 비밀 입력란과 내 PC 환경변수에만 넣고 저장소·README·제출 묶음에는 넣지 않습니다(`npm run bundle`이 비밀값 모양을 검사하고 막습니다).
+
+| 구성 요소 | 설치 | 실행 | 중지 | 복구 |
+|---|---|---|---|---|
+| 학생 판정기 `src/decider.mjs` | 저장소를 받아 `npm install` | `npm run decider:test`, `npm run fixture:7`(가상 요청 연습). 배포되면 ALEPH SDP 엔진이 `decide()`를 부르고, 작전실이 서버에서 가상 요청 5건으로 다시 실행 | 엔진 연결은 운영 측 몫. 학생 쪽은 Vercel에서 직전 Ready 배포로 되돌림 | `npm run policy -- verify` 통과 확인 → `restore`로 버전·바뀔 줄 확인 → `restore --yes`(10단계 순서 그대로) |
+| 탐지 규칙 `src/detect.mjs` | 같음 | `npm run detect:test`. 작전실이 내 서버 기록(최근 10분 메모 조회)으로 판정 | 회수 제안 집행은 엔진 몫이라 자료실은 집행하지 않음. 잘못된 규칙은 직전 배포로 되돌림 | `git log -- src/detect.mjs`로 작동하던 커밋 확인 → `git checkout <커밋> -- src/detect.mjs` → `npm run detect:test` → 커밋·push(`reset --hard` 쓰지 않음) |
+| 접속 앱 (`public/`, 기기 서명) | 배포 주소를 크롬으로 열고 「앱으로 설치」(바로가기일 뿐 승인 아님) | 로그인 → 「이 기기 승인 요청」 → 관리자 SQL 승인(`supabase/step11-devices.sql` 주석) → 「승인 상태 다시 확인」 | 「로그아웃」 또는 SQL `update public.devices set status='revoked' where id='<기기 ID>';` → 다음 요청에서 즉시 잠김 | 새로고침하면 새 기기 키가 생기므로 다시 승인 요청 → SQL 승인 |
+| 자료실 (Vercel 서버 함수 + Supabase) | Vercel 프로젝트를 GitHub 저장소에 연결하고 위 환경변수 입력 → SQL Editor 새 탭마다 `supabase/` 파일 실행: step3 → step4-owners → step4-rls → step5-revoke → step8-zones → step10-restore → step11-devices → step12-ops (메모 넣기는 Git에 없는 `*.local.sql`) | `git push`하면 Vercel이 배포. Deployments에서 Ready 확인 | Vercel Deployments에서 직전 Ready 배포를 Production으로 되돌림, 급하면 모든 기기를 `revoked`로 바꿔 보호 자료를 닫음 | 메모: 작전실 시험 또는 `POST /api/restore/notes/:id`로 검증된 첫 버전 복구(10단계 절차). 코드: 직전 Ready 배포로 되돌린 뒤 원인 커밋만 고쳐 다시 push |
+
+**재현 순서**
+
+1. 저장소를 받아 `npm install` → `npm run decider:test` · `npm run detect:test` · `npm run policy -- verify`가 모두 통과하는지 확인합니다.
+2. Supabase SQL Editor에서 위 SQL을 순서대로, 파일마다 새 탭에서 실행합니다.
+3. Vercel에 환경변수 이름 2개를 넣고 배포합니다. Deployments가 Ready인지 확인합니다.
+4. 시크릿 창에서 A로 로그인 → 기기 승인 요청 → SQL 승인 → 자료실과 탈환 작전실이 열리는지 확인합니다.
+5. 작전실에서 「1~11단계 실측 시험 실행」 → 정상은 허용, 금지는 거부, 미실행은 미실행으로 남았는지, 요청 ID가 서버 기록과 맞는지 확인합니다.
+6. 내 PC에서 `SUPABASE_PUBLISHABLE_KEY`를 넣고 `npm run bundle` → 요약 줄 `단계 12 · … · 직접 점검 18개`를 확인한 뒤 제출합니다.
+
+---
+
+## 11단계 기록 「나만의 접속 앱을 완성합니다」
 
 ### 설치형 웹앱 (제작 1)
 
@@ -11,7 +69,7 @@
 
 1. 페이지를 열면 브라우저가 **내보낼 수 없는(extractable:false) ECDSA P-256 기기 키**를 만들어 **메모리에만** 둡니다. 로그인 토큰도 메모리에만 둡니다. 로컬·세션 저장소, 색인 DB, 쿠키에는 키·토큰을 넣지 않습니다(5단계에서 쓰던 탭 저장소 보관도 없앴습니다). 그래서 새로고침하거나 탭을 닫으면 다시 로그인하고 승인받아야 합니다.
 2. 로그인하면 자료실 대신 **기기 승인 화면**이 먼저 나옵니다. 승인 전에는 보호 자료를 요청하지도 표시하지도 않습니다.
-3. 「이 기기 승인 요청」 → `POST /api/devices`가 공개키와 그 키로 한 서명(개인키 보유 증명)을 받아 `public.devices`에 **`pending`으로만** 저장합니다. 버튼은 요청일 뿐 권한을 주지 않습니다.
+3. 「이 기기 승인 요청」 → `POST /api/devices`(12단계부터 `POST /api/devices/register`)가 공개키와 그 키로 한 서명(개인키 보유 증명)을 받아 `public.devices`에 **`pending`으로만** 저장합니다. 버튼은 요청일 뿐 권한을 주지 않습니다.
 4. 승인은 **서버 쪽 관리자 조치**로만 합니다: Supabase SQL Editor에서 `update public.devices set status='approved', approved_at=now(), expires_at=now()+interval '12 hours' where id='<화면의 기기 ID>' and status='pending';` (`supabase/step11-devices.sql` 아래쪽 주석).
 5. 「승인 상태 다시 확인」 → `GET /api/devices/status`(서명 필요)가 `approved`라고 답할 때만 기존 자료실 화면을 엽니다. 승인이 취소·만료되면 다음 요청에서 바로 자료를 지우고 승인 화면으로 돌아갑니다.
 

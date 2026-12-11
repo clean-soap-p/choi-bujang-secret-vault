@@ -88,6 +88,8 @@ export async function authenticate(request, response, deps, { path, requireAppro
     deny(response, 401, 'LOGIN_REQUIRED', 'login_required', { message: '로그인이 필요합니다. 유효한 로그인 토큰을 보내 주세요.' });
     return null;
   }
+  // 12단계: 작전실 기록(ops_events)에 남길 서버 검증 사용자 ID. 브라우저 값이 아니라 토큰 검증 결과입니다.
+  request.alephUserId = user.userId;
   if (typeof path !== 'string' || !path.startsWith('/api/')) {
     deny(response, 403, 'DEVICE_CHECK_UNAVAILABLE', 'device_path_missing');
     return null;
@@ -100,7 +102,13 @@ export async function authenticate(request, response, deps, { path, requireAppro
       { message: '승인된 기기의 서명이 있어야 자료를 볼 수 있습니다.' });
     return null;
   }
+  request.alephDeviceId = device.deviceId ?? null;
   return { user, db: resolved.db, device };
+}
+
+// 12단계: 작전실 기록용 서버 DB(서버 전용 키). 설정이 없으면 null(기록 생략).
+export function serverDb() {
+  try { return defaultDeps().db; } catch { return null; }
 }
 
 export function dbFailed(response, error) {

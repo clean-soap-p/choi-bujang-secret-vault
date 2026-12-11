@@ -41,7 +41,7 @@ export function bodyDigest(method, body) {
 }
 
 // 경로 매개변수(id)를 뺀 나머지 쿼리를 이름순으로 붙입니다. 화면은 쿼리를 보내지 않으므로 보통 빈 글입니다.
-export function canonicalQuery(query = {}, routeParams = ['id']) {
+export function canonicalQuery(query = {}, routeParams = ['id', 'view']) {
   const entries = [];
   for (const [key, value] of Object.entries(query ?? {})) {
     if (routeParams.includes(key)) continue;

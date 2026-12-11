@@ -1,5 +1,5 @@
 // 11단계: 기기 승인 요청과 상태 확인 API.
-// - POST /api/devices        : 로그인한 사용자가 이 기기의 공개키를 등록 요청(승인 대기 pending 으로만 저장)
+// - POST /api/devices/register : 로그인한 사용자가 이 기기의 공개키를 등록 요청(승인 대기 pending 으로만 저장)
 //                              개인키를 가진 기기인지 확인하려고, 같은 서명 규칙으로 서명한 요청만 받습니다.
 // - GET  /api/devices/status : 이 기기(서명 필요)의 승인 상태만 돌려줍니다. 자료는 돌려주지 않습니다.
 // - 승인은 서버 쪽 관리자 조치로만 됩니다(public.devices.status='approved'). 이 API에는 승인하는 기능이 없습니다.
@@ -22,7 +22,7 @@ export async function handleDeviceRegister(request, response, deps) {
     return;
   }
   // 등록 요청은 아직 승인 전 기기이므로 "승인된 기기" 검사는 하지 않고, 아래에서 공개키로 서명을 직접 확인합니다.
-  const ctx = await authenticate(request, response, { ...(deps ?? {}), deviceCheck: async () => ({ ok: true }) }, { path: '/api/devices' })
+  const ctx = await authenticate(request, response, { ...(deps ?? {}), deviceCheck: async () => ({ ok: true }) }, { path: '/api/devices/register' })
     .catch(() => null);
   if (!ctx) return;
   const { user, db } = ctx;
@@ -42,7 +42,7 @@ export async function handleDeviceRegister(request, response, deps) {
   }
   const authorization = header(request, 'authorization') ?? '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-  const text = signingText({ method: 'POST', path: '/api/devices', query: canonicalQuery(request.query),
+  const text = signingText({ method: 'POST', path: '/api/devices/register', query: canonicalQuery(request.query),
     bodySha256: bodyDigest('POST', request.body), timestamp, nonce, tokenSha256: sha256Hex(token) });
   if (!checkSignature(key.jwk, text, signature)) return deny(response, 401, 'DEVICE_SIGNATURE_INVALID', 'device_proof_mismatch');
 
