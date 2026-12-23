@@ -198,7 +198,7 @@ function renderDecisionView(input) {
 // - 입력: renderEvents({ status, mode, data?, error? }), data 는 본인의 최근 기록 배열(최대 40건, 서버가 이미 저장한 기록)입니다.
 // - 받은 배열은 복사해서 at 기준 최신순으로 정렬합니다. 원본 배열·서버 데이터는 바꾸지 않고, 서버에 다시 묻지 않습니다.
 // - 필터(기록 종류·업무 앱·접속 상태)와 상세 보기는 이 함수가 돌려준 DOM 안에서만 다시 그립니다.
-// - 새 자료가 오면(다시 불러오기·불러오는 중·오류 포함) 이전 목록과 상세 선택을 모두 지우고 다시 그립니다.
+// - 새 입력이 올 때마다(같은 ID의 기록이 다시 와도) 상세 선택을 먼저 초기화하고 목록을 새로 그립니다. 상세는 버튼을 다시 눌러야 열립니다.
 // - supportedActions 가 비어 있으면 조치 버튼을 만들지 않습니다(실제 조치 버튼은 만들지 않음).
 const EVENT_KINDS = { access: '접속', xdr: 'XDR 경보' };
 const ACCESS_STATES = {
@@ -343,13 +343,15 @@ function createEventsView() {
 
   return function renderEvents(input) {
     const { status, mode, data, error } = input ?? {};
+    // 새 입력(다시 불러오기·불러오는 중·오류·같은 ID의 새 기록 포함)마다 이전 상세 선택을 먼저 초기화합니다.
+    // 상세는 새 목록에서 사용자가 「<event.id> 상세」 버튼을 다시 눌러야 열립니다.
+    selectedId = null;
     const root = node('div', null, { 'data-student': 'events', 'data-status': typeof status === 'string' ? status : 'unknown' });
     const note = modeNote({ mode });
     if (note) root.append(note);
     root.append(node('p', '본인의 최근 기록(최대 40건)과 서버에 이미 저장된 XDR 경보입니다. 모든 직원의 전체 이력이나 실시간 위협 탐지가 아닙니다.'));
     if (status !== 'ok') {
-      // 새 자료가 오기 전(불러오는 중·실패)에는 이전 목록과 상세 선택을 남기지 않습니다.
-      selectedId = null;
+      // 새 자료가 오기 전(불러오는 중·실패)에는 이전 목록을 남기지 않습니다.
       if (status === 'loading') {
         root.append(node('p', '기록을 불러오는 중…', { 'data-state': 'loading', role: 'status' }));
       } else if (status === 'error') {
@@ -365,7 +367,6 @@ function createEventsView() {
       return root;
     }
     const events = Array.isArray(data) ? sortedEvents(data) : [];
-    if (selectedId && !events.some((event) => event.id === selectedId)) selectedId = null;
     if (events.length === 0) {
       root.append(node('p', '표시할 기록이 없습니다. (조회는 성공했고 받은 기록이 0건입니다)', { 'data-state': 'empty', role: 'status' }));
       return root;
@@ -376,7 +377,6 @@ function createEventsView() {
     const refreshRows = () => renderRows(listSlot, countSlot, detailSlot, events);
     root.append(renderFilters(events, refreshRows), countSlot, listSlot, detailSlot);
     refreshRows();
-    if (selectedId) renderDetail(detailSlot, events.find((event) => event.id === selectedId));
     return root;
   };
 }

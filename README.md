@@ -27,7 +27,7 @@
 - `renderEvents({ status, mode, data?, error? })`: 받은 배열을 복사해 at 기준 최신순으로 정렬합니다(원본·서버 데이터는 바꾸지 않고 서버에 다시 묻지 않음). 행마다 `data-student-event-id`와 사건 ID·발생 시각(한국 시각 + 원본)·종류(접속(access) / XDR 경보(xdr))·앱(appId, 없으면 「앱 확인 불가(appId 없음)」)·요약을 글자로 적습니다.
 - 필터 선택 상자 세 개(접근 가능한 이름 「기록 종류」「업무 앱」「접속 상태」, 전체 값 all, 나머지는 원래 kind·appId·state.access 값)로 받은 배열 안에서만 거르고, 「표시 n건 / 받은 기록 m건」을 보여 줍니다.
 - 행마다 「<event.id> 상세」 버튼 → `data-student-event-detail` 영역에 사건 ID·appId·evidence(id·text)·rules(id·text)·state 의 access·session·device 세 값을 원래 값과 한국어로 따로 표시합니다. unknown 은 「확인 불가(unknown)」. supportedActions 가 비어 있으면 조치 버튼을 만들지 않습니다.
-- 빈 배열은 「표시할 기록이 없습니다」, 실패는 「기록을 불러오지 못했습니다: 」 + message(CONTRACT_MISMATCH 등은 「(확인 불가)」)로 서로 다르게 보이고, 불러오는 중·실패일 때 이전 목록과 상세 선택을 지웁니다. 화면은 textContent 로만 그려 `<b>` 같은 글자도 그대로 보입니다.
+- 빈 배열은 「표시할 기록이 없습니다」, 실패는 「기록을 불러오지 못했습니다: 」 + message(CONTRACT_MISMATCH 등은 「(확인 불가)」)로 서로 다르게 보이고, 새 입력이 올 때마다(같은 ID의 기록이 다시 와도) 상세 선택을 먼저 초기화해 상세는 버튼을 다시 눌러야 열리고, 불러오는 중·실패일 때 이전 목록을 지웁니다. 화면은 textContent 로만 그려 `<b>` 같은 글자도 그대로 보입니다.
 - 직접 확인한 것(예제 모드): 보안 기록 메뉴에서 목록·필터·「event-01 상세」(세 상태 따로) 표시, 다시 불러오기 뒤 옛 상세 사라짐. 여러 건 정렬·필터 적용/해제 건수·빈 목록·실패·CONTRACT_MISMATCH 는 예제 서버가 한 건만 주므로 같은 화면에서 모의 입력으로 점검했습니다. 본인의 최근 40건 범위이며 전체 직원 이력·실시간 탐지가 아닙니다.
 
 ---
