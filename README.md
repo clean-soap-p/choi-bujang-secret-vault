@@ -66,6 +66,16 @@
 - 버튼·POST 요청·확인 티켓을 만들지 않습니다. 「대상과 조치를 확인했으며 집행합니다」·「연동 시스템 결과만 재조회」·「조치 화면 취소」는 제공 화면 버튼을 쓰도록 안내하고, 조치 화면 취소는 이미 전달된 효과를 되돌리지 않는다고 적습니다. 호출마다 새 DOM 을 만들어 새 입력이 오면 이전 대상·요청·결과가 남지 않습니다.
 - 직접 확인한 것(예제 모드): 지금 기록에는 「조치 준비」 버튼이 0개이고 학생 칸에 「아직 미실행(idle)」과 지원 조치가 없어 버튼이 없는 것이 정상이라는 안내가 보임. 나머지 상태(prepared·executing·pending·succeeded·effectApplied:false·다른 사건의 영수증·denied·unknown+superseded·expired·error·알 수 없는 status)는 모의 입력으로 점검했습니다. 실제 집행은 시험 삼아 요청하지 않았고, 연동 시스템 집행기 연결과 실제 결과 재조회는 운영 측 준비 전이라 미확인(UNV)입니다.
 
+### 20단계 「사용 라이브러리와 취약점 정보 대조」 — `renderVulnerabilities`
+
+- 입력 `{ status, mode, data?, error? }`: idle 은 「조회 전」, loading 은 「조회 중」, error 는 「조회 실패: [code] message」와 「조회 실패는 취약점 없음이 아님, 직접 다시 조회」를 보여 줍니다. 호출마다 새 DOM 을 만들고 loading·error 에서는 표를 그리지 않아 이전 표가 현재 결과처럼 남지 않습니다(취소·늦은 응답은 제공 코드가 세대 번호로 버리고, 학생 함수는 현재 입력만 그림).
+- ok 면 data.status 를 원래 값과 뜻으로 보여 줍니다: 모두 조회(complete) · 일부 조회 실패(partial) · 아직 조회 안 함(not_checked, 승인된 공개 조회 대상 없음) · 조회 준비 미완료(not_configured, 조회 대상 프로젝트 설정 필요·담당자 준비) · lock 파일 확인 불가(unverifiable). 미조회·확인 불가는 모두 「취약점 없음이 아님」을 적습니다.
+- 전체 결과는 package-lock.json 과 설치된 node_modules 메타데이터를 대조한 값이며, 전달된 경우에만 code·lockfileVersion·lockfileHash·조회 제외 개수·checkedAt 을 보여 줍니다(패키지를 바꾸고 다시 조회하면 새 lockfileHash).
+- 패키지 행마다 name·정확한 설치 version·status·source·checkedAt 과 취약점별 id·modified 를 보여 주고, 행 요소에 `data-student-package-name`·`data-student-package-version` 을 붙입니다. ^1.2.0 같은 범위 값은 설치 버전으로 쓰지 않고 「정확한 설치 버전 확인 불가」로 적으며 버전 속성을 붙이지 않습니다.
+- known_vulnerabilities=알려진 항목 있음, none_found=조회 범위의 OSV 에 알려진 항목이 없다는 뜻(안전 보장 아님), unverifiable=조회 확인 불가. unverifiable 인데 vulnerabilities 가 있으면 「일부 확인·전체 조회 확인 불가」로 적고 받은 ID 를 지우지 않습니다.
+- 의존성 버전을 바꾸거나 조회 대상·허용 패키지 설정을 바꾸지 않았습니다.
+- 직접 확인한 것(예제 모드): 처음 「조회 전」, 보호 현황 「설치 패키지 조회」를 누르면 제공 칸과 같은 not_configured·PROJECT_NOT_CONFIGURED·조회 시각이 학생 칸에 보이고 「취약점 없음이 아님」이 적힘. complete/partial 행·범위 버전·unverifiable 부분 결과·not_checked·loading·취소 오류는 모의 입력으로 점검했습니다. 실제 package-lock.json 과의 버전 대조와 실제 OSV 조회는 허용 목록 준비 전이라 미확인입니다.
+
 ---
 
 ## 12단계 기록 「탈환 작전실을 완성합니다」
