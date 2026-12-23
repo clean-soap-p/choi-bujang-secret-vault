@@ -1,0 +1,3 @@
+# 4차 시작 틀 가운데 CRLF 줄끝으로 제공된 파일은 바이트 그대로 보존합니다(시작 틀 해시 목록과 일치).
+on-client/docs/AI_SETUP_GUIDE.md binary
+on-client/src/engine/student-engine-ipc.mjs binary

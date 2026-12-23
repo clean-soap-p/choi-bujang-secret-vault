@@ -1,6 +1,22 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-## 현재 단계: 12단계 「탈환 작전실을 완성합니다」
+## 4차 방어전: 보안 Agent 「케셰브」 (13단계~)
+
+- 4차부터는 저장소 맨 위의 `on-client/` 폴더(ALEPH 제공 시작 틀 0.2.22)에서 진행합니다. 1~12단계 파일은 그대로 둡니다.
+- 학생이 고치는 파일은 `on-client/student/extension.mjs` 하나입니다. 제공 파일(`on-client/public/app.js`, `on-client/src/` 아래)은 고치지 않습니다.
+- 실행(내 PC): `on-client` 폴더에서 `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-alekov.ps1` → 브라우저에서 `http://127.0.0.1:5189`. 예제 자료로만 볼 때는 `node src/server.mjs --demo`.
+- 제출: 저장소 주소와 40자리 커밋 번호. 서버의 AI가 그 커밋의 코드 원문을 읽고 판정하며, 코드를 실행해 인증하지 않습니다.
+
+### 13단계 「세 메뉴와 로그인·기기 상태」 — `renderIdentity`
+
+- `renderIdentity({ me, devices, sessions })`가 호출될 때마다 새 DOM 요소 하나를 `createElement`·`textContent`로 만들어 돌려줍니다(innerHTML 없음). 이전 값을 보관하지 않으므로 다시 불러오면 새 값으로 바뀌고, 오류일 때 이전 사용자 이름이 남지 않습니다.
+- me·devices·sessions 각각 `loading`(불러오는 중) / `ok` / `error`(「연결 실패: 」 + 서버 message)를 따로 처리하고, 상태와 관계없이 전달받은 mode를 「자료 출처: 예제 자료 / 연결 없음 / 확인 불가 / 실제 서버 연결」로 함께 표시합니다.
+- 기기 compliant=보안 기준 충족, noncompliant=[주의] 보안 기준 미충족, unknown=확인 불가. 세션 active=활성, expired=[주의] 만료, revoked=[주의] 철회됨, unknown=확인 불가. 알 수 없는 값은 정상으로 바꾸지 않고 확인 불가로 표시하며, 현재 기기·세션이 정상이 아니면 확인 안내를 덧붙입니다.
+- 직접 확인한 것(예제 모드, 1300px 브라우저): 보호 현황 학생 칸에 사용자·기기·세션 표시, 「다시 불러오기」 뒤 새로 그려짐, 앱 서버를 끈 뒤 다시 불러오면 「연결 실패」가 보이고 옛 사용자 이름이 사라짐, 세 메뉴를 마우스와 키보드(방향키·Enter)로 이동. 실제 회사 서버 연결은 하지 않았습니다(연결 없음).
+
+---
+
+## 12단계 기록 「탈환 작전실을 완성합니다」
 
 ### 탈환 작전실 화면 (제작 1)
 

@@ -10,3 +10,6 @@ supabase/*.local.sql
 
 # 10단계: 시험 정책 사본(로컬 실습용)
 policy-lab/
+
+# 4차(13단계~): 시작 틀이 주는 예시 설정 파일은 비밀값이 없어 함께 커밋합니다.
+!on-client/.env.example
