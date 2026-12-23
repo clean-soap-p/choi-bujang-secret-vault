@@ -129,6 +129,70 @@ function renderList(resource, { part, title, what, emptyText, describe }) {
   return box;
 }
 
+
+// 14단계(학생 구현): renderDecision — 업무 앱 접속 요청의 판정(허용·거부·추가 확인·확인 불가)과 요청 실패를 구분합니다.
+// - 입력: renderDecision({ status, mode, data?, error?, appId }), data = { appId, decision, reason, checkedAt }
+// - 판정은 한국어 뜻과 원래 코드값을 함께 적습니다. 목록에 없는 decision 은 확인 불가(unknown)로 처리합니다.
+// - 요청 실패(error)는 서버의 거부 판정이 아니므로 「요청 실패」로 따로 보여 주고, 확인 불가·요청 실패를 허용처럼 보이게 하지 않습니다.
+const DECISIONS = {
+  allow: { text: '허용', tone: 'allow', note: '정책상 접근이 허용되었습니다. 실제 앱 접속 성공을 보장하지는 않습니다.' },
+  deny: { text: '거부', tone: 'deny', note: '정책상 접근이 거부되었습니다.' },
+  challenge: { text: '추가 확인 필요', tone: 'challenge', note: '추가 인증 또는 확인이 필요합니다. 이 앱이 확인 절차를 대신 수행하지 않습니다.' },
+  unknown: { text: '확인 불가', tone: 'unknown', note: '판정을 확인할 수 없습니다. 허용되지 않은 것으로 보고 접속하지 마세요.' },
+};
+
+function formatCheckedAt(value) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return '판정 시각 확인 불가';
+  const local = new Date(value).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+  return `${local} (한국 시각, 원본 ${value})`;
+}
+
+function renderDecisionView(input) {
+  const { status, mode, data, error, appId } = input ?? {};
+  const root = node('div', null, { 'data-student': 'decision', 'data-status': typeof status === 'string' ? status : 'unknown' });
+  const note = modeNote({ mode });
+  if (note) root.append(note);
+  const targetApp = textOf(data?.appId ?? appId, '');
+
+  if (status === 'idle' || status === undefined) {
+    root.append(node('p', '앱을 골라 접속을 요청하세요. 아직 판정을 요청하지 않았습니다.', { 'data-state': 'idle' }));
+    return root;
+  }
+  if (targetApp) root.append(node('p', `요청한 업무 앱: ${targetApp}`, { 'data-field': 'appId' }));
+  if (status === 'loading') {
+    root.append(node('p', '판정 확인 중… 아직 허용·거부가 정해지지 않았습니다.', { 'data-state': 'loading', role: 'status' }));
+    return root;
+  }
+  if (status === 'error') {
+    const message = textOf(error?.message, '서버가 이유를 알려 주지 않았습니다.');
+    root.append(
+      node('p', `요청 실패: ${message}`, { 'data-state': 'error', role: 'alert' }),
+      node('p', '판정 요청 자체가 실패해 판정을 받지 못했습니다. 이것은 접근 거부 판정이 아니며, 허용된 것도 아닙니다. 연결 상태를 확인한 뒤 다시 요청하세요.', { 'data-state': 'error' }),
+    );
+    return root;
+  }
+  if (status !== 'ok') {
+    root.append(node('p', '확인 불가(unknown): 응답 상태를 알 수 없습니다. 허용되지 않은 것으로 보세요.', { 'data-state': 'unknown' }));
+    return root;
+  }
+
+  const raw = typeof data?.decision === 'string' ? data.decision : '';
+  const known = Object.hasOwn(DECISIONS, raw);
+  const view = known ? DECISIONS[raw] : DECISIONS.unknown;
+  const code = known ? raw : 'unknown';
+  const result = node('p', null, { 'data-field': 'decision', 'data-decision': code, 'data-tone': view.tone });
+  result.append(node('strong', '판정: '), node('span', `${view.text}(${code})`));
+  root.append(result);
+  if (!known) root.append(node('p', `서버가 보낸 판정 값을 알 수 없어 확인 불가로 처리했습니다${raw ? ` (받은 값: ${raw})` : ''}.`, { 'data-state': 'unknown' }));
+  root.append(node('p', view.note, { 'data-field': 'decision-note' }));
+  const reason = node('p', null, { 'data-field': 'reason' });
+  reason.append(node('strong', '판정 이유: '), node('span', textOf(data?.reason, '서버가 이유를 보내지 않았습니다.')));
+  const time = node('p', null, { 'data-field': 'checkedAt' });
+  time.append(node('strong', '판정 시각: '), node('span', formatCheckedAt(data?.checkedAt)));
+  root.append(reason, time);
+  return root;
+}
+
 export function createStudentView() {
   return {
     renderIdentity(input) {
@@ -153,7 +217,9 @@ export function createStudentView() {
       );
       return root;
     },
-    renderDecision() { return '학생 구현 대기: 서버의 판정과 이유를 연결하세요.'; },
+    renderDecision(input) {
+      return renderDecisionView(input);
+    },
     renderEvents() { return '학생 구현 대기: 본인 접속·XDR 기록을 연결하세요.'; },
     renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
