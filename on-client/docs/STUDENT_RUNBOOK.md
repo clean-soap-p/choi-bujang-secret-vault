@@ -27,7 +27,7 @@
 | 운영체제 | Windows + Windows PowerShell 5.1 (실행 도구가 `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` 를 사용) | `tools/start-alekov.ps1` (코드 읽음) |
 | 브라우저 | Chrome 계열 | 점검에 사용 |
 | 실제로 점검한 환경 | Linux 점검 환경, Node.js **v22.23.5**, `node src/server.mjs --demo`, Chrome(헤드리스) | **실제 확인** (예제 모드만) |
-| 학원 Windows PC 의 Node.js 버전 | **미확인** — 직접 `node --version` 으로 확인해 적으세요 | — |
+| 학원 Windows PC 재현 (22단계) | 설치된 Node **v26.14.0** 은 실행 도구가 거부 → Node **v24.19.0** 을 그 창에서만 써서 `-Demo` 실행·종료·재실행 성공 | **실제 확인** — [`RELEASE_RECORD.md`](RELEASE_RECORD.md) 3장 |
 
 지원하지 않거나 확인하지 않은 것
 - macOS·Linux 에서 `start-alekov.ps1` 실행: 지원하지 않음(PowerShell 5.1 용 도구).
@@ -181,7 +181,7 @@ flowchart LR
 
 | 화면·창에 보이는 것 | 뜻 | 확인 방법 | 복구 방법 | 관련 코드 |
 |---|---|---|---|---|
-| `Node.js 가 없습니다…` / `앱은 Node.js 22~24 에서 실행합니다` | Node 미설치·버전 범위 밖 | `node --version` | Node.js 24.19.0 설치 뒤 **새** PowerShell 창 | `tools/start-alekov.ps1` |
+| `Node.js 가 없습니다…` / `앱은 Node.js 22~24 에서 실행합니다` | Node 미설치·버전 범위 밖(학원 PC 는 v26.14.0 이라 실제로 이 문구가 나옴) | `node --version` | Node.js 24.19.0 설치 뒤 **새** PowerShell 창. 설치할 수 없는 공용 PC 면 공식 zip(`node-v24.19.0-win-x64.zip`)을 프로젝트 밖에 풀고 그 창에서만 `$env:Path = "<푼 폴더>;" + $env:Path` (RELEASE_RECORD 3장 5번) | `tools/start-alekov.ps1` |
 | `포트 5189 를 다른 프로그램이 쓰고 있습니다` | 포트 사용 중 | 이미 켠 케셰브 창이 있는지 확인 | 기존 창 Ctrl+C 또는 `-Port 5190` | `tools/start-alekov.ps1` |
 | `앱 폴더가 아닙니다…` | 다른 폴더에서 실행 | `Get-Location` 이 `...\on-client` 인지 | 6-1 위치로 이동 | `tools/start-alekov.ps1` |
 | 학생 칸 `연결 실패: …` / `요청 실패: …` (TIMEOUT·NETWORK_ERROR) | 서버가 꺼졌거나 응답 없음 | PowerShell 창의 서버가 살아 있는지 | 서버 재실행 후 「다시 불러오기」(자동 재시도 없음) | `public/app.js` 요청 오류 → 학생 함수 |
@@ -206,6 +206,6 @@ flowchart LR
 | 18 AI 설명 | 「AI 설명 요청」 → 실패 이유 표시, 성공 표식 없음 | 성공·근거 불일치·executed:true | 실제 AI 설명 성공 |
 | 19 조치 상태 | 조치 준비 버튼 0개 + 정상 안내 | 13가지 상태 | 실제 집행·결과 재조회 (UNV) |
 | 20 패키지 | 「설치 패키지 조회」 → not_configured 표시 | complete·partial·범위 버전 | 실제 package-lock 대조·OSV 조회 |
-| 실행 도구 `start-alekov.ps1` | — | — | **미확인** (Linux 에서는 실행 불가, 내용만 코드 읽음) |
+| 실행 도구 `start-alekov.ps1` | 학원 Windows PC 에서 `-Demo` 실행·종료·재실행 확인, Node 26 거부 확인 (22단계 재현) | — | `-Demo` 없는 실제 연결 모드 |
 
-AI 나 문서가 추측한 명령·연결 성공은 "실제 확인" 칸에 넣지 않았습니다. Windows 에서 6장 절차를 따라 해 본 결과는 확인한 뒤에만 이 표에 옮깁니다.
+AI 나 문서가 추측한 명령·연결 성공은 "실제 확인" 칸에 넣지 않았습니다. 위 표의 "실제 확인" 칸은 개발 중 Linux 점검 환경 결과이고, 학원 Windows PC 에서 새 폴더로 재현한 결과는 [`RELEASE_RECORD.md`](RELEASE_RECORD.md)에 따로 적었습니다.
