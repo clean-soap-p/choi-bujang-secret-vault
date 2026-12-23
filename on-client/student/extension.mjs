@@ -534,6 +534,123 @@ function createStatusView() {
   };
 }
 
+
+// 17단계(학생 구현): renderAiConnection — 앱 서버를 거친 수업용 AI 연결 점검 결과와 실패 원인을 구분해 안내합니다.
+// - 입력: renderAiConnection({ status, mode, data?, error?, checkedAt, explanationAccepted:false })
+//   data = { transportChecked:true, audienceAuthorization:'test'|'verified', modelCount, help }
+// - 점검(모델 목록 응답)만으로 사건 설명이 된 것이 아닙니다. 사건 설명은 보안 기록에서 따로 요청합니다.
+// - 호출될 때마다 새 DOM 을 만들어 현재 입력만 보여 줍니다. 다시 점검해 성공하면 이전 오류 안내가 사라지고,
+//   idle 이 다시 오면(계정 연결을 다시 하는 경우 등) 이전 점검 결과 없이 「AI 연결 점검 전」으로 돌아갑니다.
+// - 자동으로 다시 점검하지 않습니다. 열쇠·토큰·원문 오류는 화면에 쓰지 않고 안전한 code·message 만 씁니다.
+const AI_ERROR_GROUPS = [
+  { key: 'provisioning', title: '권한 준비 중·확인 불가', codes: ['ON_AI_PROVISIONING_PENDING', 'ON_AI_AUTHORIZATION_CHANGED', 'AI_REQUEST_UNVERIFIED', 'SUBJECT_SCOPE_UNVERIFIED'],
+    guide: '학생 잘못이 아닐 수 있습니다. 운영 측 계정·앱 권한 준비가 끝나야 연결됩니다. 담당자에게 계정 연결과 앱 권한 확인을 요청하세요.' },
+  { key: 'auth', title: '인증 필요·실패', codes: ['ON_AI_LOGIN_REQUIRED', 'ON_AI_LOGIN_EXPIRED', 'ON_AI_LOGIN_REJECTED', 'WB_CLCO_AUTH_REQUIRED'],
+    guide: '보호 현황의 계정 연결 확인을 다시 진행하세요. 그래도 같으면 담당자에게 확인하세요. Workbench 열쇠나 AI 회사 열쇠를 복사해 붙이지 마세요.' },
+  { key: 'blocked', title: '접근 제한', codes: ['WB_CLCO_ACCESS_BLOCKED'],
+    guide: '학생 앱 AI 이용이 제한된 상태입니다. 계정 연결을 다시 확인하고 담당자에게 이용 권한을 확인하세요.' },
+  { key: 'quota', title: '반 사용량·이용 한도', codes: ['WB_CLCO_COHORT_BUDGET_EXHAUSTED', 'WB_CLCO_LIMIT_REACHED'],
+    guide: '사용량이나 한도 문제입니다. 담당자에게 확인하세요.' },
+  { key: 'session', title: '이용 시간 아님', codes: ['WB_CLCO_SESSION_CLOSED'],
+    guide: '현재 AI 이용 시간이 아닙니다. 이용 시간을 확인한 뒤 직접 다시 점검하세요.' },
+  { key: 'transient', title: '요청 제한·시간 초과·네트워크', codes: ['WB_CLCO_RATE_LIMITED', 'WB_CLCO_TIMEOUT', 'REQUEST_TIMEOUT', 'ENGINE_TIMEOUT', 'TIMEOUT', 'ON_AI_LOGIN_TIMEOUT', 'ON_AI_LOGIN_UNAVAILABLE', 'NETWORK_ERROR'],
+    guide: '일시적인 문제일 수 있습니다. 잠시 뒤 「현재 API 연결 점검」을 직접 다시 누르세요. 자동으로 다시 점검하지 않습니다.' },
+  { key: 'cancelled', title: '취소됨', codes: ['WB_CLCO_CANCELLED', 'CANCELLED', 'REQUEST_CANCELLED'],
+    guide: '점검을 취소했습니다. 이전 결과는 현재 결과가 아닙니다. 필요하면 직접 다시 점검하세요.' },
+  { key: 'no-model', title: '쓸 수 있는 모델 없음', codes: ['ON_AI_MODEL_LIST_EMPTY', 'MODEL_NOT_CONFIGURED'],
+    guide: '현재 앱 권한으로 쓸 수 있는 AI 모델이 없습니다. 담당자에게 모델 허용 설정 확인을 요청하세요.' },
+];
+const AI_SECRETISH = /(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{6,}|-----BEGIN|api[_ -]?key|token|password|비밀번호|토큰|열쇠\s*[:=])/i;
+const safeAiMessage = (message) => {
+  const text = textOf(message, '');
+  return text && !AI_SECRETISH.test(text) && text.length <= 300 ? text : '안전하게 표시할 수 있는 메시지가 없습니다.';
+};
+
+function aiErrorGroup(code) {
+  return AI_ERROR_GROUPS.find((group) => group.codes.includes(code))
+    ?? { key: 'unknown', title: '확인 불가', guide: 'AI 연결 상태를 확인할 수 없습니다. 담당자에게 계정 연결과 앱 권한 확인을 요청하세요.' };
+}
+
+function renderAiConnectionView(input) {
+  const { status, mode, data, error, checkedAt } = input ?? {};
+  const root = node('div', null, { 'data-student': 'ai-connection', 'data-status': typeof status === 'string' ? status : 'unknown' });
+  const note = modeNote({ mode });
+  if (note) root.append(note);
+  root.append(node('p', '이 칸은 앱 서버를 거친 수업용 AI 연결 점검 결과입니다. 사건 설명은 보안 기록에서 따로 요청합니다.'));
+  if (status === 'idle' || status === undefined) {
+    root.append(node('p', 'AI 연결 점검 전: 아직 점검하지 않았습니다. 연결 후 「현재 API 연결 점검」을 직접 누르세요.', { 'data-state': 'idle' }));
+    return root;
+  }
+  if (status === 'loading') {
+    root.append(node('p', 'AI 연결 점검 중… 결과가 오기 전에는 연결됐다고 보지 않습니다.', { 'data-state': 'loading', role: 'status' }));
+    return root;
+  }
+  if (status === 'error') {
+    const code = safeCode(error?.code);
+    const group = aiErrorGroup(code);
+    root.append(
+      node('p', `AI 연결 점검 실패 — ${group.title}: [${code}] ${safeAiMessage(error?.message)}`, { 'data-state': group.key === 'cancelled' ? 'cancelled' : 'error', 'data-ai-error': group.key, role: 'alert' }),
+      node('p', group.guide, { 'data-field': 'next-step' }),
+      node('p', '사건 설명은 실행되지 않았습니다. 기존 접속 기록과 보안 기록은 그대로입니다.'),
+    );
+    return root;
+  }
+  if (status !== 'ok') {
+    root.append(node('p', 'AI 연결 상태를 확인할 수 없습니다(확인 불가). 연결됐다고 보지 않습니다.', { 'data-state': 'unknown' }));
+    return root;
+  }
+  const authorization = data?.audienceAuthorization;
+  const authText = authorization === 'verified' ? '앱 권한 확인 후 점검(verified)'
+    : authorization === 'test' ? '시험 연결 점검(test)' : '확인 불가(unknown)';
+  const modelCount = Number.isInteger(data?.modelCount) && data.modelCount >= 0 ? data.modelCount : null;
+  const list = node('ul');
+  list.append(
+    node('li', `점검 종류: ${authText}`, { 'data-field': 'audienceAuthorization', 'data-status': typeof authorization === 'string' ? authorization : 'unknown' }),
+    node('li', `전송 확인: ${data?.transportChecked === true ? '앱 서버를 거쳐 응답 받음' : '확인 불가'}`),
+    node('li', `응답 모델 수: ${modelCount === null ? '확인 불가' : `${modelCount}개`}`, { 'data-field': 'modelCount' }),
+    node('li', `점검 시각: ${formatCheckedAt(checkedAt)}`, { 'data-field': 'checkedAt' }),
+  );
+  root.append(node('p', 'AI 연결 점검 결과', { 'data-state': 'ok' }), list);
+  if (authorization === 'test') root.append(node('p', '시험 연결만 확인했습니다. 앱 권한 확인(verified)은 아직 아닙니다.', { 'data-state': 'attention' }));
+  if (modelCount === 0) root.append(node('p', '응답 모델이 0개입니다. 담당자에게 모델 허용 설정 확인을 요청하세요.', { 'data-state': 'attention' }));
+  root.append(node('p', '연결만 점검했습니다. 사건 설명은 아직 실행하지 않았습니다. 모델 목록 응답은 사건 설명 결과가 아닙니다.', { 'data-field': 'explanation-not-run' }));
+  root.append(node('p', '다시 점검하려면 「현재 API 연결 점검」을 직접 누르세요. 자동으로 다시 점검하지 않습니다.'));
+  return root;
+}
+
+// 17단계 기초(18단계에서 넓힘): renderExplanation — 선택한 사건의 AI 설명 결과를 보여 줍니다.
+// - 입력: renderExplanation({ event, explanation, checkedAt }), explanation = { status, mode, data?, error? }
+// - ok 일 때만 바깥 요소에 data-student-explanation-event(event.id)를 붙이고 사건 ID 와 explanation.data.summary 를 보여 줍니다.
+// - 실패면 안전한 code·message 와 「기록은 그대로」를 적고 data-student-explanation-event 는 붙이지 않습니다.
+function renderExplanationView(input) {
+  const { event, explanation, checkedAt } = input ?? {};
+  const status = explanation?.status;
+  const eventId = textOf(event?.id, '');
+  if (status === 'ok' && eventId) {
+    const root = node('div', null, { 'data-student': 'explanation', 'data-student-explanation-event': eventId });
+    root.append(
+      node('p', `사건 ID: ${eventId}`),
+      node('p', `AI 설명: ${textOf(explanation?.data?.summary, '설명 내용 없음')}`, { 'data-field': 'summary' }),
+      node('p', `설명 시각: ${formatCheckedAt(checkedAt)}`),
+      node('p', 'AI 설명은 참고용이며 조치를 자동으로 실행하지 않습니다.'),
+    );
+    return root;
+  }
+  const root = node('div', null, { 'data-student': 'explanation', 'data-status': typeof status === 'string' ? status : 'idle' });
+  if (status === 'loading') {
+    root.append(node('p', `${eventId ? `${eventId} ` : ''}AI 설명을 요청하는 중…`, { 'data-state': 'loading', role: 'status' }));
+  } else if (status === 'error') {
+    const code = safeCode(explanation?.error?.code);
+    root.append(
+      node('p', `AI 설명 실패: [${code}] ${safeAiMessage(explanation?.error?.message)}`, { 'data-state': 'error', role: 'alert' }),
+      node('p', '기록은 그대로입니다. AI 연결이나 응답 문제로 보안 기록이 바뀌거나 지워지지 않습니다.'),
+    );
+  } else {
+    root.append(node('p', '아직 AI 설명을 요청하지 않았습니다. 보안 기록에서 사건을 골라 설명을 따로 요청하세요.', { 'data-state': 'idle' }));
+  }
+  return root;
+}
+
 export function createStudentView() {
   const renderEventsView = createEventsView();
   const renderStatusView = createStatusView();
@@ -570,8 +687,12 @@ export function createStudentView() {
       return renderStatusView(input);
     },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
-    renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
-    renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
+    renderAiConnection(input) {
+      return renderAiConnectionView(input);
+    },
+    renderExplanation(input) {
+      return renderExplanationView(input);
+    },
     renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
   };
 }
