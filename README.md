@@ -2,6 +2,8 @@
 
 ## 4차 방어전: 보안 Agent 「케셰브」 (13단계~)
 
+> 실행 방법·구성도·오류 대응은 학생 실행 설명서 [`on-client/docs/STUDENT_RUNBOOK.md`](on-client/docs/STUDENT_RUNBOOK.md)를 보세요.
+
 - 4차부터는 저장소 맨 위의 `on-client/` 폴더(ALEPH 제공 시작 틀 0.2.22)에서 진행합니다. 1~12단계 파일은 그대로 둡니다.
 - 학생이 고치는 파일은 `on-client/student/extension.mjs` 하나입니다. 제공 파일(`on-client/public/app.js`, `on-client/src/` 아래)은 고치지 않습니다.
 - 실행(내 PC): `on-client` 폴더에서 `powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-alekov.ps1` → 브라우저에서 `http://127.0.0.1:5189`. 예제 자료로만 볼 때는 `node src/server.mjs --demo`.
@@ -55,15 +57,15 @@
 - 제안: 비었으면 supportedActions 가 비었을 때 「연동 시스템이 지원하는 조치가 없어 제안이 없습니다(정상)」, 아니면 「AI가 제안한 조치가 없습니다」. 있으면 action·reason·근거 ID 와 「사람 확인이 필요하며 실행되지 않았습니다」를 적습니다. 실행 버튼은 만들지 않습니다.
 - 학생 함수도 현재 event 와 다시 대조합니다: 이 기록에 없는 근거 ID·근거 누락·중복, 지원하지 않는 조치, 제안의 근거 불일치, executed:true·사람 확인 누락이면 「AI 설명을 쓸 수 없음: [code] 이유」만 보이고 요약 내용과 성공 표식은 붙이지 않습니다(없는 근거를 지어내지 않음). 다른 기록의 설명이 늦게 와도 근거 ID 가 맞지 않아 붙지 않습니다.
 - 호출마다 새 DOM 을 만들어 다른 기록 선택·다시 불러오기·실패 때 이전 설명과 성공 속성이 남지 않습니다.
-- 직접 확인한 것(예제 모드): 처음에는 「보안 기록에서 기록을 먼저 고르세요」, event-01 의 「AI 설명」을 누르면 실제 응답 ON_AI_PROVISIONING_PENDING 이 실패 이유·대상 기록과 함께 표시되고 성공 속성이 없으며 학생 보안 기록 목록은 그대로 동작함. 성공(근거·규칙·확인 불가·제안 있음/없음)과 근거 불일치·누락·executed:true·미지원 조치·event 없는 실패는 모의 입력으로 점검했습니다. 실제 AI 설명 성공은 운영 측 권한 준비가 필요해 확인하지 못했습니다(미확인, 유료 요청을 반복하지 않음).
+- 직접 확인한 것(예제 모드): 처음에는 「보안 기록에서 기록을 먼저 고르세요」, event-01 의 「AI 설명 요청」을 누르면 실제 응답 ON_AI_PROVISIONING_PENDING 이 실패 이유·대상 기록과 함께 표시되고 성공 속성이 없으며 학생 보안 기록 목록은 그대로 동작함. 성공(근거·규칙·확인 불가·제안 있음/없음)과 근거 불일치·누락·executed:true·미지원 조치·event 없는 실패는 모의 입력으로 점검했습니다. 실제 AI 설명 성공은 운영 측 권한 준비가 필요해 확인하지 못했습니다(미확인, 유료 요청을 반복하지 않음).
 
 ### 19단계 「AI 조치 제안과 기존 서버 처리 결과」 — `renderAction`
 
 - 입력 `{ status, event, actionId, target, receipt, observation, message, confirmationExpiresAt?, error? }` 의 status 마다 뜻이 다른 문장을 원래 값과 함께 보여 줍니다: idle=아직 미실행, loading=조치 준비 또는 결과 조회 중, prepared=준비됨·미실행(확인 기한 함께), executing=서버에 전달 중·결과 없음·완료 아님, pending=서버 접수·처리 중(ACK 는 효과가 아님)·완료 아님, succeeded=효과 확인, denied=거절, failed=실패, unknown=결과 불명(성공·효과 없음으로 판단 금지, 결과만 재조회), expired=확인 기한 지남·다시 준비, error=요청 처리 안 됨과 안전한 error.code·message.
 - 「효과 확인(succeeded)」은 status 가 succeeded 이고 observation.effectApplied===true·관측 시각이 있으며 영수증의 사건·조치가 현재 사건·조치와 같을 때만 보여 주고, 관측 시각·「effectApplied: true」·receiptId 를 함께 적습니다. 조건이 하나라도 맞지 않으면 결과 불명으로 처리합니다. 알 수 없는 status 도 결과 불명입니다.
 - 받은 범위의 event.id·근거 ID·actionId·target.id·target.generation·requestId·receiptId·version 만 글자로 보여 주고 없는 값은 만들지 않습니다. 바깥 요소에 `data-student-action-event`(event.id), `data-student-action-request`(receipt.requestId, 현재 의도와 맞을 때만)를 붙입니다.
-- 중복 방지: receipt.replayed 이면 「같은 요청 ID로 이미 접수된 요청의 결과이며 한 번 더 집행하지 않았음」, superseded 이면 「이전 조회는 최신 결과를 대신하지 않음」을 적고, 진행 중·불명 상태에서는 같은 조치를 다시 집행하지 말고 「연동 시스템 결과만 재조회」를 쓰라고 안내합니다.
-- 버튼·POST 요청·확인 티켓을 만들지 않습니다. 「대상과 조치를 확인했으며 집행합니다」·「연동 시스템 결과만 재조회」·「조치 화면 취소」는 제공 화면 버튼을 쓰도록 안내하고, 조치 화면 취소는 이미 전달된 효과를 되돌리지 않는다고 적습니다. 호출마다 새 DOM 을 만들어 새 입력이 오면 이전 대상·요청·결과가 남지 않습니다.
+- 중복 방지: receipt.replayed 이면 「같은 요청 ID로 이미 접수된 요청의 결과이며 한 번 더 집행하지 않았음」, superseded 이면 「이전 조회는 최신 결과를 대신하지 않음」을 적고, 진행 중·불명 상태에서는 같은 조치를 다시 집행하지 말고 「원천 결과만 재조회」를 쓰라고 안내합니다.
+- 버튼·POST 요청·확인 티켓을 만들지 않습니다. 「대상과 조치를 확인했으며 집행합니다」·「원천 결과만 재조회」·「조치 화면 취소」는 제공 화면 버튼을 쓰도록 안내하고, 조치 화면 취소는 이미 전달된 효과를 되돌리지 않는다고 적습니다. 호출마다 새 DOM 을 만들어 새 입력이 오면 이전 대상·요청·결과가 남지 않습니다.
 - 직접 확인한 것(예제 모드): 지금 기록에는 「조치 준비」 버튼이 0개이고 학생 칸에 「아직 미실행(idle)」과 지원 조치가 없어 버튼이 없는 것이 정상이라는 안내가 보임. 나머지 상태(prepared·executing·pending·succeeded·effectApplied:false·다른 사건의 영수증·denied·unknown+superseded·expired·error·알 수 없는 status)는 모의 입력으로 점검했습니다. 실제 집행은 시험 삼아 요청하지 않았고, 연동 시스템 집행기 연결과 실제 결과 재조회는 운영 측 준비 전이라 미확인(UNV)입니다.
 
 ### 20단계 「사용 라이브러리와 취약점 정보 대조」 — `renderVulnerabilities`
@@ -75,6 +77,13 @@
 - known_vulnerabilities=알려진 항목 있음, none_found=조회 범위의 OSV 에 알려진 항목이 없다는 뜻(안전 보장 아님), unverifiable=조회 확인 불가. unverifiable 인데 vulnerabilities 가 있으면 「일부 확인·전체 조회 확인 불가」로 적고 받은 ID 를 지우지 않습니다.
 - 의존성 버전을 바꾸거나 조회 대상·허용 패키지 설정을 바꾸지 않았습니다.
 - 직접 확인한 것(예제 모드): 처음 「조회 전」, 보호 현황 「설치 패키지 조회」를 누르면 제공 칸과 같은 not_configured·PROJECT_NOT_CONFIGURED·조회 시각이 학생 칸에 보이고 「취약점 없음이 아님」이 적힘. complete/partial 행·범위 버전·unverifiable 부분 결과·not_checked·loading·취소 오류는 모의 입력으로 점검했습니다. 실제 package-lock.json 과의 버전 대조와 실제 OSV 조회는 허용 목록 준비 전이라 미확인입니다.
+
+### 21단계 「학생용 실행 설명서와 시스템 구성도」 — 문서
+
+- 학생 문서: [`on-client/docs/STUDENT_RUNBOOK.md`](on-client/docs/STUDENT_RUNBOOK.md) (제공 문서는 고치지 않음)
+- 담은 내용: 목적·기능, 지원 환경과 버전(시작 틀 0.2.22, Node.js 24.19.0 기준·22~24 허용, 점검 환경 Node v22.23.5), 실제 폴더 구조, PowerShell 을 여는 위치(`on-client`), 실행 명령(`tools/start-alekov.ps1`, `-Demo`, `-Port`, `npm run demo`), 브라우저 주소 `http://127.0.0.1:5189/`, 정상 시작 신호, 종료(Ctrl+C)·재실행, 브라우저 → 로컬 앱 서버 → 접근 제어·XDR 엔진 / 계정 연결 / AI 게이트웨이 / 조치 처리 / OSV 구성도(Mermaid + 같은 내용의 ASCII + 표), 학생 함수 8개와 제공 코드 경계, 오류별 확인·복구 표, 실제 확인/모의 입력/미확인 구분표.
+- 문서와 코드를 대조하다 찾은 버튼 이름 불일치를 함께 고침: 19단계 학생 칸 안내의 「연동 시스템 결과만 재조회」 → 실제 버튼 이름 「원천 결과만 재조회」, 18단계 기록의 「AI 설명」 → 「AI 설명 요청」.
+- 미확인: Windows 학원 PC 에서 `start-alekov.ps1` 절차를 처음부터 따라 한 결과와 그 PC 의 Node.js 버전(문서에 미확인으로 표시).
 
 ---
 
