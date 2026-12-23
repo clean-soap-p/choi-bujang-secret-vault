@@ -57,6 +57,15 @@
 - 호출마다 새 DOM 을 만들어 다른 기록 선택·다시 불러오기·실패 때 이전 설명과 성공 속성이 남지 않습니다.
 - 직접 확인한 것(예제 모드): 처음에는 「보안 기록에서 기록을 먼저 고르세요」, event-01 의 「AI 설명」을 누르면 실제 응답 ON_AI_PROVISIONING_PENDING 이 실패 이유·대상 기록과 함께 표시되고 성공 속성이 없으며 학생 보안 기록 목록은 그대로 동작함. 성공(근거·규칙·확인 불가·제안 있음/없음)과 근거 불일치·누락·executed:true·미지원 조치·event 없는 실패는 모의 입력으로 점검했습니다. 실제 AI 설명 성공은 운영 측 권한 준비가 필요해 확인하지 못했습니다(미확인, 유료 요청을 반복하지 않음).
 
+### 19단계 「AI 조치 제안과 기존 서버 처리 결과」 — `renderAction`
+
+- 입력 `{ status, event, actionId, target, receipt, observation, message, confirmationExpiresAt?, error? }` 의 status 마다 뜻이 다른 문장을 원래 값과 함께 보여 줍니다: idle=아직 미실행, loading=조치 준비 또는 결과 조회 중, prepared=준비됨·미실행(확인 기한 함께), executing=서버에 전달 중·결과 없음·완료 아님, pending=서버 접수·처리 중(ACK 는 효과가 아님)·완료 아님, succeeded=효과 확인, denied=거절, failed=실패, unknown=결과 불명(성공·효과 없음으로 판단 금지, 결과만 재조회), expired=확인 기한 지남·다시 준비, error=요청 처리 안 됨과 안전한 error.code·message.
+- 「효과 확인(succeeded)」은 status 가 succeeded 이고 observation.effectApplied===true·관측 시각이 있으며 영수증의 사건·조치가 현재 사건·조치와 같을 때만 보여 주고, 관측 시각·「effectApplied: true」·receiptId 를 함께 적습니다. 조건이 하나라도 맞지 않으면 결과 불명으로 처리합니다. 알 수 없는 status 도 결과 불명입니다.
+- 받은 범위의 event.id·근거 ID·actionId·target.id·target.generation·requestId·receiptId·version 만 글자로 보여 주고 없는 값은 만들지 않습니다. 바깥 요소에 `data-student-action-event`(event.id), `data-student-action-request`(receipt.requestId, 현재 의도와 맞을 때만)를 붙입니다.
+- 중복 방지: receipt.replayed 이면 「같은 요청 ID로 이미 접수된 요청의 결과이며 한 번 더 집행하지 않았음」, superseded 이면 「이전 조회는 최신 결과를 대신하지 않음」을 적고, 진행 중·불명 상태에서는 같은 조치를 다시 집행하지 말고 「연동 시스템 결과만 재조회」를 쓰라고 안내합니다.
+- 버튼·POST 요청·확인 티켓을 만들지 않습니다. 「대상과 조치를 확인했으며 집행합니다」·「연동 시스템 결과만 재조회」·「조치 화면 취소」는 제공 화면 버튼을 쓰도록 안내하고, 조치 화면 취소는 이미 전달된 효과를 되돌리지 않는다고 적습니다. 호출마다 새 DOM 을 만들어 새 입력이 오면 이전 대상·요청·결과가 남지 않습니다.
+- 직접 확인한 것(예제 모드): 지금 기록에는 「조치 준비」 버튼이 0개이고 학생 칸에 「아직 미실행(idle)」과 지원 조치가 없어 버튼이 없는 것이 정상이라는 안내가 보임. 나머지 상태(prepared·executing·pending·succeeded·effectApplied:false·다른 사건의 영수증·denied·unknown+superseded·expired·error·알 수 없는 status)는 모의 입력으로 점검했습니다. 실제 집행은 시험 삼아 요청하지 않았고, 연동 시스템 집행기 연결과 실제 결과 재조회는 운영 측 준비 전이라 미확인(UNV)입니다.
+
 ---
 
 ## 12단계 기록 「탈환 작전실을 완성합니다」
