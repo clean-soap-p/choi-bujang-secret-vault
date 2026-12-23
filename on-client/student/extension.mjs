@@ -282,10 +282,21 @@ function createEventsView() {
     );
     states.append(ul);
     detail.append(states);
-    const actions = Array.isArray(event.supportedActions) ? event.supportedActions : [];
-    detail.append(node('p', actions.length === 0
-      ? '지원되는 조치가 없습니다. 조치 버튼은 만들지 않았습니다.'
-      : `서버가 알려 준 조치 ${actions.length}개가 있습니다. 조치 실행은 이 화면에서 하지 않습니다.`, { 'data-field': 'supportedActions' }));
+    // 16단계: 조치 실행은 아직 연결되지 않았습니다. supportedActions 가 비어 있으면 버튼을 만들지 않고,
+    // 조치가 넘어온 경우에만 「<action> 미지원」 비활성 버튼과 안내를 둡니다. 어떤 요청도 보내지 않습니다.
+    const actions = Array.isArray(event.supportedActions) ? event.supportedActions.filter((action) => typeof action === 'string' && action) : [];
+    if (actions.length === 0) {
+      detail.append(node('p', '지원되는 조치가 없습니다. 조치 버튼은 만들지 않았습니다.', { 'data-field': 'supportedActions' }));
+    } else {
+      const box = node('div', null, { 'data-field': 'supportedActions', 'data-state': 'unsupported' });
+      box.append(node('p', '아직 지원하지 않는 조치입니다. 조치 실행 연결은 준비 중이며, 아래 버튼은 눌러도 요청을 보내지 않습니다.'));
+      for (const action of actions) {
+        const button = node('button', `${action} 미지원`, { type: 'button', disabled: '', 'aria-disabled': 'true', 'data-unsupported-action': action });
+        button.disabled = true;
+        box.append(button);
+      }
+      detail.append(box);
+    }
     slot.append(detail);
   }
 
@@ -381,8 +392,151 @@ function createEventsView() {
   };
 }
 
+
+// 16단계(학생 구현): renderStatus — 기기·세션·도움정보의 불러오는 중 / 빈 목록 / 실패를 나누고, 알림과 다시 시도 안내를 보여 줍니다.
+// - 입력: renderStatus({ devices, sessions, notifications, diagnostics, mode }). 진단 정보(diagnostics)는 제공 화면이 조회해 전달하며,
+//   학생 코드는 /api/diagnostics 를 직접 호출하지 않습니다. 자동으로 다시 요청하지 않습니다(다시 시도는 사용자가 「다시 불러오기」를 직접 누름).
+// - 다시 불러와 성공하면 새 입력으로 화면 전체를 새로 그리므로 이전 실패 안내가 남지 않습니다.
+// - 도움정보는 requestId·component·version·checkedAt·engine.mode·engine.code 만 보여 주고, 「도움정보 복사」를 누를 때만 그 값만 복사합니다.
+const STATUS_RESOURCE_NAMES = { me: '로그인 정보', apps: '업무 앱', events: '보안 기록', devices: '기기', sessions: '세션', diagnostics: '도움정보', access: '접속 판정' };
+const RETRY_GUIDE = '다시 시도는 위쪽 「다시 불러오기」 버튼을 직접 누르세요. 자동으로 다시 요청하지 않습니다.';
+const SAFE_CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const safeCode = (code) => (typeof code === 'string' && SAFE_CODE.test(code) ? code : 'UNKNOWN');
+const isTimeout = (error) => /TIMEOUT/i.test(safeCode(error?.code));
+
+function failureLines(what, error, { retry = RETRY_GUIDE } = {}) {
+  const message = textOf(error?.message, '서버가 이유를 알려 주지 않았습니다.');
+  const lines = [node('p', `${what}를 불러오지 못했습니다${isTimeout(error) ? '(시간 초과)' : ''}: ${message} [${safeCode(error?.code)}]`, { 'data-state': isTimeout(error) ? 'timeout' : 'error', role: 'alert' })];
+  if (retry) lines.push(node('p', retry, { 'data-field': 'retry' }));
+  return lines;
+}
+
+function statusSection(part, title, resource, { what, emptyText, describe, scopeNote }) {
+  const box = node('section', null, { 'data-part': part, 'aria-label': title, 'data-status': typeof resource?.status === 'string' ? resource.status : 'unknown' });
+  box.append(node('h3', title));
+  if (scopeNote) box.append(node('p', scopeNote));
+  const note = modeNote(resource);
+  if (note) box.append(note);
+  const status = resource?.status;
+  if (status === 'loading') { box.append(node('p', `${what}를 불러오는 중…`, { 'data-state': 'loading', role: 'status' })); return box; }
+  if (status === 'error') { box.append(...failureLines(what, resource.error)); return box; }
+  if (status !== 'ok') { box.append(node('p', `${what} 상태를 확인할 수 없습니다(확인 불가).`, { 'data-state': 'unknown' })); return box; }
+  const rows = Array.isArray(resource.data) ? resource.data : [];
+  if (rows.length === 0) { box.append(node('p', emptyText, { 'data-state': 'empty', role: 'status' })); return box; }
+  const ul = node('ul');
+  for (const row of rows) {
+    const { text, status: view } = describe(row ?? {});
+    ul.append(node('li', text, { 'data-status': view.raw, 'data-tone': view.tone }));
+  }
+  box.append(ul);
+  return box;
+}
+
+function safeDiagnostics(data) {
+  const engine = data?.engine ?? {};
+  const pick = (value) => (typeof value === 'string' && value.length <= 200 ? value : '확인 불가');
+  return {
+    requestId: pick(data?.requestId),
+    component: pick(data?.component),
+    version: pick(data?.version),
+    checkedAt: pick(data?.checkedAt),
+    'engine.mode': pick(engine.mode),
+    'engine.code': typeof engine.code === 'string' ? safeCode(engine.code) : '확인 불가',
+  };
+}
+
+function createStatusView() {
+  let copyFocused = false;
+
+  return function renderStatus(input) {
+    const { devices, sessions, notifications, diagnostics, mode } = input ?? {};
+    // 앱이 이 칸을 다시 그릴 때 「도움정보 복사」에 있던 초점을 새 버튼으로 되돌립니다.
+    copyFocused = typeof document !== 'undefined' && document.activeElement?.dataset?.studentCopy === 'diagnostics';
+    const root = node('div', null, { 'data-student': 'status' });
+    const overall = modeNote({ mode });
+    if (overall) root.append(overall);
+
+    // 알림: 제공 코드가 모아 준 notifications 를 항목마다 resource·code·message 로 표시합니다.
+    const alertBox = node('section', null, { 'data-part': 'notifications', 'aria-label': '알림' });
+    alertBox.append(node('h3', '알림'));
+    const list = Array.isArray(notifications) ? notifications : [];
+    if (list.length === 0) {
+      alertBox.append(node('p', '주의할 알림이 없습니다.', { 'data-state': 'empty', role: 'status' }));
+    } else {
+      const ul = node('ul');
+      for (const item of list) {
+        const resource = textOf(item?.resource, 'unknown');
+        const name = STATUS_RESOURCE_NAMES[resource] ?? resource;
+        ul.append(node('li', `[${name}(${resource})] ${safeCode(item?.code)}: ${textOf(item?.message, '내용 없음')}`, { 'data-resource': resource }));
+      }
+      alertBox.append(ul);
+      if (list.some((item) => ['me', 'apps', 'events', 'devices', 'sessions'].includes(item?.resource) && !['noncompliant', 'unknown', 'expired', 'revoked', 'xdr', 'access'].includes(item?.code))) {
+        alertBox.append(node('p', RETRY_GUIDE, { 'data-field': 'retry' }));
+      }
+    }
+
+    const devicesBox = statusSection('devices', '등록 기기', devices, {
+      what: '기기 정보', emptyText: '등록된 기기가 없습니다. (조회는 성공했고 기기가 0개입니다)',
+      scopeNote: '내 이름으로 등록되고 회수되지 않은 기기(최대 100개)입니다.',
+      describe: (row) => {
+        const status = statusView(DEVICE_STATUS, row.status);
+        return { text: `${textOf(row.label)} · ${status.label}(${status.raw})`, status };
+      },
+    });
+    const sessionsBox = statusSection('sessions', '현재 연결 세션', sessions, {
+      what: '세션 정보', emptyText: '현재 연결 없음. (조회는 성공했고 검증된 연결이 없습니다)',
+      scopeNote: '지금 검증된 연결 한 개의 세션입니다. 지난 세션 목록이 아닙니다.',
+      describe: (row) => {
+        const status = statusView(SESSION_STATUS, row.status);
+        return { text: `${textOf(row.id, 'ID 없음')} · ${status.label}(${status.raw})`, status };
+      },
+    });
+
+    // 도움정보: 제공 화면이 조회한 결과만 받아 안전한 여섯 값만 보여 주고, 버튼을 누를 때만 복사합니다.
+    const diagBox = node('section', null, { 'data-part': 'diagnostics', 'aria-label': '도움정보' });
+    diagBox.append(node('h3', '도움정보'));
+    diagBox.append(node('p', '도움 요청에 쓰는 정보입니다. 비밀번호·토큰·API 키는 넣지 않습니다.'));
+    let safe = null;
+    const dstatus = diagnostics?.status;
+    if (dstatus === 'ok') {
+      safe = safeDiagnostics(diagnostics.data);
+      const ul = node('ul');
+      ul.append(
+        node('li', `requestId: ${safe.requestId}`), node('li', `component: ${safe.component}`), node('li', `version: ${safe.version}`),
+        node('li', `checkedAt: ${safe.checkedAt}`), node('li', `engine.mode: ${safe['engine.mode']}`), node('li', `engine.code: ${safe['engine.code']}`),
+      );
+      diagBox.append(ul);
+    } else if (dstatus === 'loading') {
+      diagBox.append(node('p', '도움정보를 불러오는 중…', { 'data-state': 'loading', role: 'status' }));
+    } else if (dstatus === 'error') {
+      diagBox.append(...failureLines('도움정보', diagnostics.error, { retry: '다시 시도는 위쪽 「도움정보」 카드의 불러오기 버튼을 직접 누르세요. 자동으로 다시 요청하지 않습니다.' }));
+    } else {
+      diagBox.append(node('p', '아직 도움정보를 불러오지 않았습니다. 위쪽 「도움정보」 카드에서 불러오면 여기에 안전한 값만 표시됩니다.', { 'data-state': 'idle' }));
+    }
+    const copyResult = node('p', null, { 'data-field': 'copy-result', role: 'status' });
+    const copyButton = node('button', '도움정보 복사', { type: 'button', 'data-student-copy': 'diagnostics' });
+    copyButton.disabled = !safe;
+    copyButton.addEventListener('click', async () => {
+      if (!safe) { copyResult.textContent = '복사할 도움정보가 없습니다. 먼저 도움정보를 불러오세요.'; return; }
+      const text = JSON.stringify(safe, null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        copyResult.textContent = '도움정보(위 여섯 값)를 클립보드에 복사했습니다. 붙여 넣기 전에 비밀값이 없는지 확인하세요.';
+      } catch {
+        copyResult.textContent = '클립보드에 복사하지 못했습니다. 위 값을 직접 선택해 복사하세요.';
+      }
+    });
+    diagBox.append(copyButton, copyResult);
+
+    root.append(alertBox, devicesBox, sessionsBox, diagBox);
+    if (copyFocused) queueMicrotask(() => { if (copyButton.isConnected && !copyButton.disabled) copyButton.focus(); });
+    return root;
+  };
+}
+
 export function createStudentView() {
   const renderEventsView = createEventsView();
+  const renderStatusView = createStatusView();
   return {
     renderIdentity(input) {
       const { me, devices, sessions } = input ?? {};
@@ -412,7 +566,9 @@ export function createStudentView() {
     renderEvents(input) {
       return renderEventsView(input);
     },
-    renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
+    renderStatus(input) {
+      return renderStatusView(input);
+    },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
     renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
